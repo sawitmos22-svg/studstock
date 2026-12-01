@@ -150,6 +150,81 @@
             });
         }
 
+        let stockPollBusy = false;
+        const stockCsrfToken = <?= json_encode($csrfToken, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>;
+
+        function applyStockSnapshot(snapshot) {
+            const nextProducts = (snapshot.products || []).map((item) => ({
+                ...item,
+                id: Number(item.id),
+                qty: Number(item.qty),
+                min_qty: Number(item.min_qty)
+            }));
+            const currentIds = products.map((item) => item.id).sort((a, b) => a - b);
+            const nextIds = nextProducts.map((item) => item.id).sort((a, b) => a - b);
+            if (currentIds.length !== nextIds.length ||
+                currentIds.some((id, index) => id !== nextIds[index])) {
+                location.reload();
+                return;
+            }
+
+            nextProducts.forEach((fresh) => {
+                const product = products.find((item) => item.id === fresh.id);
+                if (!product) return;
+                product.qty = fresh.qty;
+                product.min_qty = fresh.min_qty;
+                document.querySelectorAll('.stock-product-row[data-product-id="' + fresh.id + '"]').forEach((row) => {
+                    const quantity = row.querySelector('[data-stock-qty]');
+                    if (quantity) {
+                        const strong = document.createElement('strong');
+                        strong.textContent = fresh.qty.toLocaleString();
+                        quantity.replaceChildren(strong);
+                    }
+                    const status = row.lastElementChild;
+                    if (status) {
+                        const badge = document.createElement('span');
+                        badge.className = fresh.min_qty > 0 && fresh.qty <= fresh.min_qty
+                            ? 'badge badge-warning'
+                            : (fresh.min_qty === 0 ? 'badge badge-outline' : 'badge badge-success');
+                        badge.textContent = fresh.min_qty > 0 && fresh.qty <= fresh.min_qty
+                            ? 'ใกล้หมด'
+                            : (fresh.min_qty === 0 ? 'ตั้งจุดเตือน' : 'ปกติ');
+                        status.replaceChildren(badge);
+                    }
+                });
+            });
+            renderResults($('search')?.value || '');
+            if (selected) choose(selected.id);
+            const updatedAt = document.getElementById('stockLiveUpdated');
+            if (updatedAt) updatedAt.textContent = 'อัปเดต ' + new Date().toLocaleTimeString();
+        }
+
+        async function refreshStockSnapshot() {
+            if (stockPollBusy || document.hidden) return;
+            stockPollBusy = true;
+            try {
+                const response = await fetch('api.php', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ action: 'inventory_snapshot', csrf_token: stockCsrfToken }),
+                    cache: 'no-store'
+                });
+                const result = await response.json();
+                if (!response.ok) throw new Error(result.error || 'โหลดสต๊อกล่าสุดไม่สำเร็จ');
+                applyStockSnapshot(result);
+            } catch (error) {
+                // Retry on the next interval if the connection is temporarily unavailable.
+            } finally {
+                stockPollBusy = false;
+            }
+        }
+
+        window.setInterval(refreshStockSnapshot, 5000);
+        window.addEventListener('focus', refreshStockSnapshot);
+        document.addEventListener('visibilitychange', () => {
+            if (!document.hidden) refreshStockSnapshot();
+        });
+
         function renderResults(q = '') {
             const box = $('productResults');
             if (!box) return;
