@@ -3,7 +3,12 @@ require dirname(__DIR__) . '/config.php';
 require dirname(__DIR__) . '/awarded.php';
 
 header('Content-Type: application/json; charset=utf-8');
-require_login();
+try {
+    require_login();
+} catch (PDOException $exception) {
+    error_log('API authentication database failure (SQLSTATE ' . $exception->getCode() . ')');
+    respond(['error' => 'ระบบฐานข้อมูลไม่พร้อมใช้งาน กรุณาติดต่อผู้ดูแลระบบ'], 503);
+}
 
 const MAX_IMPORT_PRODUCTS = 10000;
 
@@ -960,84 +965,96 @@ try {
         }
 
         $pdo = db();
-        $pdo->beginTransaction();
-        $statement = $pdo->prepare('SELECT id, sku, qty FROM products WHERE id = ? AND active = 1 FOR UPDATE');
-        $statement->execute([$pid]);
-        $product = $statement->fetch();
-        if (!$product) {
-            $pdo->rollBack();
-            respond(['error' => 'ไม่พบสินค้า'], 404);
-        }
-        if ($type === 'OUT' && (int) $product['qty'] < $qty) {
-            $pdo->rollBack();
-            respond(['error' => 'สต๊อกไม่เพียงพอ คงเหลือ ' . $product['qty'] . ' ชิ้น'], 422);
-        }
+        try {
+            $pdo->beginTransaction();
+            $statement = $pdo->prepare('SELECT id, sku, qty FROM products WHERE id = ? AND active = 1 FOR UPDATE');
+            $statement->execute([$pid]);
+            $product = $statement->fetch();
+            if (!$product) {
+                $pdo->rollBack();
+                respond(['error' => 'ไม่พบสินค้า'], 404);
+            }
+            if ($type === 'OUT' && (int) $product['qty'] < $qty) {
+                $pdo->rollBack();
+                respond(['error' => 'สต๊อกไม่เพียงพอ คงเหลือ ' . $product['qty'] . ' ชิ้น'], 422);
+            }
 
-        if ($u['role'] !== 'manager') {
-            $insertRequest = $pdo->prepare(
-                "INSERT INTO stock_requests
-                    (product_id, requester_user_id, requester_username, requester_full_name, request_type, qty, job_ref, note)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
+            if ($u['role'] !== 'manager') {
+                $insertRequest = $pdo->prepare(
+                    "INSERT INTO stock_requests
+                        (product_id, requester_user_id, requester_username, requester_full_name, request_type, qty, job_ref, note)
+                     VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
+                );
+                $insertRequest->execute([
+                    $pid,
+                    $u['id'],
+                    $u['username'],
+                    $u['full_name'],
+                    $type,
+                    $qty,
+                    trim($data['job_ref'] ?? ''),
+                    trim($data['note'] ?? ''),
+                ]);
+                $requestId = (int) $pdo->lastInsertId();
+                $requestTypeLabel = $type === 'OUT' ? 'เบิกออก' : ($type === 'IN' ? 'รับเข้า' : 'ปรับยอด');
+                $log = $pdo->prepare(
+                    "INSERT INTO activity_logs (user_id, username, full_name, event_type, details)
+                     VALUES (?, ?, ?, 'STOCK_REQUEST', ?)"
+                );
+                $log->execute([
+                    $u['id'],
+                    $u['username'],
+                    $u['full_name'],
+                    'ส่งคำขอ' . $requestTypeLabel . ' ' . number_format($qty) . ' ชิ้น · '
+                        . $product['sku'] . ' รอผู้จัดการอนุมัติ',
+                ]);
+                $pdo->commit();
+                respond(['ok' => true, 'status' => 'PENDING', 'request_id' => $requestId]);
+            }
+
+            if ($type === 'OUT') {
+                $balance = (int) $product['qty'] - $qty;
+            } elseif ($type === 'IN') {
+                $balance = (int) $product['qty'] + $qty;
+            } else {
+                $balance = $qty;
+            }
+            if ($balance > 2147483647) {
+                $pdo->rollBack();
+                respond(['error' => 'จำนวนคงเหลือเกินขีดจำกัดที่ระบบรองรับ'], 422);
+            }
+
+            $update = $pdo->prepare('UPDATE products SET qty = ? WHERE id = ?');
+            $update->execute([$balance, $pid]);
+            $insert = $pdo->prepare(
+                'INSERT INTO transactions (product_id, user_id, user_username, user_full_name, txn_type, qty, balance_after, job_ref, note)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
             );
-            $insertRequest->execute([
+            $insert->execute([
                 $pid,
                 $u['id'],
                 $u['username'],
                 $u['full_name'],
                 $type,
                 $qty,
+                $balance,
                 trim($data['job_ref'] ?? ''),
                 trim($data['note'] ?? ''),
             ]);
-            $requestId = (int) $pdo->lastInsertId();
-            $requestTypeLabel = $type === 'OUT' ? 'เบิกออก' : ($type === 'IN' ? 'รับเข้า' : 'ปรับยอด');
-            $log = $pdo->prepare(
-                "INSERT INTO activity_logs (user_id, username, full_name, event_type, details)
-                 VALUES (?, ?, ?, 'STOCK_REQUEST', ?)"
-            );
-            $log->execute([
-                $u['id'],
-                $u['username'],
-                $u['full_name'],
-                'ส่งคำขอ' . $requestTypeLabel . ' ' . number_format($qty) . ' ชิ้น · '
-                    . $product['sku'] . ' รอผู้จัดการอนุมัติ',
-            ]);
+            $id = (int) $pdo->lastInsertId();
             $pdo->commit();
-            respond(['ok' => true, 'status' => 'PENDING', 'request_id' => $requestId]);
+            respond(['ok' => true, 'id' => $id, 'balance_after' => $balance]);
+        } catch (PDOException $exception) {
+            try {
+                if ($pdo->inTransaction()) {
+                    $pdo->rollBack();
+                }
+            } catch (PDOException $rollbackException) {
+                error_log('Stock transaction rollback failed (SQLSTATE ' . $rollbackException->getCode() . ')');
+            }
+            error_log('Stock transaction database failure (SQLSTATE ' . $exception->getCode() . ')');
+            respond(['error' => 'บันทึกรายการไม่สำเร็จเนื่องจากฐานข้อมูลขัดข้อง กรุณาลองอีกครั้งหรือติดต่อผู้ดูแลระบบ'], 500);
         }
-
-        if ($type === 'OUT') {
-            $balance = (int) $product['qty'] - $qty;
-        } elseif ($type === 'IN') {
-            $balance = (int) $product['qty'] + $qty;
-        } else {
-            $balance = $qty;
-        }
-        if ($balance > 2147483647) {
-            $pdo->rollBack();
-            respond(['error' => 'จำนวนคงเหลือเกินขีดจำกัดที่ระบบรองรับ'], 422);
-        }
-
-        $update = $pdo->prepare('UPDATE products SET qty = ? WHERE id = ?');
-        $update->execute([$balance, $pid]);
-        $insert = $pdo->prepare(
-            'INSERT INTO transactions (product_id, user_id, user_username, user_full_name, txn_type, qty, balance_after, job_ref, note)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
-        );
-        $insert->execute([
-            $pid,
-            $u['id'],
-            $u['username'],
-            $u['full_name'],
-            $type,
-            $qty,
-            $balance,
-            trim($data['job_ref'] ?? ''),
-            trim($data['note'] ?? ''),
-        ]);
-        $id = (int) $pdo->lastInsertId();
-        $pdo->commit();
-        respond(['ok' => true, 'id' => $id, 'balance_after' => $balance]);
     }
 
     if (($data['action'] ?? '') === 'create_product') {

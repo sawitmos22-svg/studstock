@@ -22,6 +22,22 @@
         let scanFrame = null;
         let lastScanAt = 0;
         const $ = (id) => document.getElementById(id);
+        const parseApiResponse = async (response, fallbackMessage) => {
+            const body = await response.text();
+            let result;
+            try {
+                result = body ? JSON.parse(body) : null;
+            } catch {
+                throw new Error(`เซิร์ฟเวอร์ตอบกลับไม่ถูกต้อง (HTTP ${response.status})`);
+            }
+            if (!response.ok) {
+                throw new Error(result?.error || `${fallbackMessage} (HTTP ${response.status})`);
+            }
+            if (!result || typeof result !== 'object' || Array.isArray(result)) {
+                throw new Error(`เซิร์ฟเวอร์ไม่ส่งผลการทำรายการกลับมา (HTTP ${response.status}) กรุณาตรวจสอบการเชื่อมต่อฐานข้อมูลก่อนลองซ้ำ`);
+            }
+            return result;
+        };
 
         const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
         let menuScrollFrame = null;
@@ -507,8 +523,7 @@
                     body: JSON.stringify(data)
                 });
 
-                const json = await response.json();
-                if (!response.ok) throw new Error(json.error || 'ทำรายการไม่สำเร็จ');
+                const json = await parseApiResponse(response, 'ทำรายการไม่สำเร็จ');
 
                 if (json.status === 'PENDING') {
                     $('txnMsg').textContent = `ส่งคำขอสำเร็จ เลขที่คำขอ #${json.request_id} · รอผู้จัดการอนุมัติก่อนเปลี่ยนยอดสต๊อก`;
