@@ -25,12 +25,12 @@
 
         <nav class="top-navigation" aria-label="เมนูด่วน">
             <?php if ($canViewStock): ?>
-                <a href="index.php#inventory">▦ <span><?= $manager ? 'จัดการสต๊อกทั้งหมด' : 'ดูสต๊อกสินค้า' ?></span></a>
+                <a data-smooth-menu href="index.php#inventory">▦ <span><?= $manager ? 'จัดการสต๊อกทั้งหมด' : 'ดูสต๊อกสินค้า' ?></span></a>
             <?php endif; ?>
-            <a href="index.php#issue">▣ <span>ระบบเบิกสินค้า</span></a>
-            <a href="index.php#history">▤ <span><?= $manager ? 'ประวัติและส่งออก Excel' : 'ประวัติการทำรายการ' ?></span></a>
+            <a data-smooth-menu href="index.php#issue">▣ <span>ระบบเบิกสินค้า</span></a>
+            <a data-smooth-menu href="index.php#history">▤ <span><?= $manager ? 'ประวัติและส่งออก Excel' : 'ประวัติการทำรายการ' ?></span></a>
             <?php if ($canViewStock): ?>
-                <a href="index.php#lowStock">⚠ <span>แจ้งเตือนสต๊อกต่ำ</span></a>
+                <a data-smooth-menu href="index.php#lowStock">⚠ <span>แจ้งเตือนสต๊อกต่ำ</span></a>
             <?php endif; ?>
         </nav>
 
@@ -51,15 +51,15 @@
             <ul class="menu sidebar-menu">
                 <li><a class="<?= $page === 'dashboard' ? 'active' : '' ?>" href="index.php">⌂ &nbsp;หน้าหลัก<?= $manager ? ' (ผู้จัดการ)' : '' ?></a></li>
             <?php if ($canViewStock): ?>
-                <li><a href="index.php#inventory">▤ &nbsp;สต๊อกสินค้า</a></li>
+                <li><a data-smooth-menu href="index.php#inventory">▤ &nbsp;สต๊อกสินค้า</a></li>
             <?php endif; ?>
-                <li><a href="index.php#issue">▣ &nbsp;รับเข้า / เบิกออก</a></li>
-                <li><a href="index.php#history">◷ &nbsp;ประวัติการทำรายการ</a></li>
+                <li><a data-smooth-menu href="index.php#issue">▣ &nbsp;รับเข้า / เบิกออก</a></li>
+                <li><a data-smooth-menu href="index.php#history">◷ &nbsp;ประวัติการทำรายการ</a></li>
             <?php if ($manager): ?>
                 <li><a class="<?= $page === 'accounts' ? 'active' : '' ?>" href="index.php?page=accounts#stock-requests">♙ &nbsp;คำขออนุมัติ (<span id="pendingStockRequestCount"><?= number_format($pendingStockRequestCount) ?></span>)</a></li>
             <?php endif; ?>
             <?php if ($canViewStock): ?>
-                <li><a href="index.php#lowStock">⚠ &nbsp;แจ้งเตือนสต๊อกต่ำ</a></li>
+                <li><a data-smooth-menu href="index.php#lowStock">⚠ &nbsp;แจ้งเตือนสต๊อกต่ำ</a></li>
             <?php endif; ?>
             <?php if ($manager): ?>
                 <li><a href="?export=products">⇩ &nbsp;ส่งออกสินค้าทั้งหมด CSV</a></li>

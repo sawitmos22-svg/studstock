@@ -23,6 +23,99 @@
         let lastScanAt = 0;
         const $ = (id) => document.getElementById(id);
 
+        const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+        let menuScrollFrame = null;
+        let previousScrollBehavior = null;
+        const restoreScrollBehavior = () => {
+            if (previousScrollBehavior === null) return;
+            const [value, priority] = previousScrollBehavior;
+            if (value) {
+                document.documentElement.style.setProperty('scroll-behavior', value, priority);
+            } else {
+                document.documentElement.style.removeProperty('scroll-behavior');
+            }
+            previousScrollBehavior = null;
+        };
+        const cancelMenuScroll = () => {
+            if (menuScrollFrame !== null) cancelAnimationFrame(menuScrollFrame);
+            menuScrollFrame = null;
+            restoreScrollBehavior();
+        };
+        const scrollToMenuTarget = (target, onComplete) => {
+            cancelMenuScroll();
+            const startY = window.scrollY;
+            const scrollPadding = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
+            const targetY = Math.max(0, target.getBoundingClientRect().top + startY - scrollPadding);
+            const distance = targetY - startY;
+            if (Math.abs(distance) < 1) {
+                onComplete();
+                return;
+            }
+
+            const rootStyle = document.documentElement.style;
+            previousScrollBehavior = [
+                rootStyle.getPropertyValue('scroll-behavior'),
+                rootStyle.getPropertyPriority('scroll-behavior')
+            ];
+            rootStyle.setProperty('scroll-behavior', 'auto', 'important');
+            const duration = 650;
+            let startTime = null;
+            const step = (time) => {
+                if (startTime === null) startTime = time;
+                const progress = Math.min((time - startTime) / duration, 1);
+                const eased = 1 - Math.pow(1 - progress, 3);
+                window.scrollTo(0, startY + distance * eased);
+                if (progress < 1) {
+                    menuScrollFrame = requestAnimationFrame(step);
+                } else {
+                    menuScrollFrame = null;
+                    restoreScrollBehavior();
+                    onComplete();
+                }
+            };
+            menuScrollFrame = requestAnimationFrame(step);
+        };
+        window.addEventListener('wheel', cancelMenuScroll, { passive: true });
+        window.addEventListener('touchstart', cancelMenuScroll, { passive: true });
+        window.addEventListener('pointerdown', cancelMenuScroll, { passive: true });
+        window.addEventListener('keydown', (event) => {
+            if (['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'Home', 'End', ' '].includes(event.key)) {
+                cancelMenuScroll();
+            }
+        });
+        const syncSmoothMenuState = (currentHash = window.location.hash) => {
+            document.querySelectorAll('[data-smooth-menu]').forEach((link) => {
+                const isCurrent = link.hash !== '' && link.hash === currentHash;
+                link.classList.toggle('is-current', isCurrent);
+                if (isCurrent) {
+                    link.setAttribute('aria-current', 'location');
+                } else {
+                    link.removeAttribute('aria-current');
+                }
+            });
+        };
+        document.addEventListener('click', (event) => {
+            if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+            const link = event.target.closest('a[data-smooth-menu]');
+            if (!link) return;
+
+            const destination = new URL(link.href, window.location.href);
+            const target = destination.hash ? document.getElementById(decodeURIComponent(destination.hash.slice(1))) : null;
+            if (destination.origin !== window.location.origin || destination.pathname !== window.location.pathname || !target) return;
+
+            event.preventDefault();
+            syncSmoothMenuState(destination.hash);
+            scrollToMenuTarget(target, () => {
+                if (window.location.hash !== destination.hash) {
+                    history.pushState(null, '', destination.hash);
+                }
+                syncSmoothMenuState();
+            });
+        });
+        window.addEventListener('hashchange', syncSmoothMenuState);
+        window.addEventListener('popstate', syncSmoothMenuState);
+        syncSmoothMenuState();
+
         const backToTopButton = $('backToTop');
         const updateBackToTopButton = () => {
             backToTopButton.hidden = window.scrollY < 120;
@@ -32,7 +125,7 @@
         backToTopButton.addEventListener('click', () => {
             window.scrollTo({
                 top: 0,
-                behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'
+                behavior: prefersReducedMotion.matches ? 'auto' : 'smooth'
             });
         });
 

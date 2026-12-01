@@ -154,6 +154,18 @@ a {
     box-shadow: inset 3px 0 #1769e0;
 }
 
+.sidebar-menu li > a.is-current {
+    background: linear-gradient(110deg, #e5f0ff, #f1f7ff);
+    color: #1258b5;
+    font-weight: 600;
+    box-shadow: inset 3px 0 #1769e0;
+}
+
+.top-navigation a.is-current {
+    background: rgb(255 255 255 / 16%);
+    color: #fff;
+}
+
 .sidebar-bottom {
     position: sticky;
     top: 90vh;
@@ -1569,7 +1581,8 @@ body {
     transform: none;
 }
 
-.sidebar-menu li > a.active {
+.sidebar-menu li > a.active,
+.sidebar-menu li > a.is-current {
     background: linear-gradient(95deg, #1168b9, #164f89);
     color: #fff;
     box-shadow: inset 3px 0 #76c5ff;
@@ -2172,6 +2185,7 @@ html {
     html {
         scroll-behavior: auto;
     }
+
 }
 
 .back-to-top {
