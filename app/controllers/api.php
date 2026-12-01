@@ -743,7 +743,7 @@ try {
 
         $pdo = db();
         $products = $pdo->query(
-            'SELECT id, sku, qty, min_qty FROM products WHERE active = 1 ORDER BY id'
+            'SELECT id, sku, qty, min_qty, size_mm, grade, description FROM products WHERE active = 1 ORDER BY id'
         )->fetchAll();
         $requests = [];
         if ($u['role'] === 'manager') {
