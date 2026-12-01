@@ -11,7 +11,7 @@
 
                 <p id="stockRequestMsg" role="status" aria-live="polite"></p>
                 <div class="table-wrap">
-                    <table class="table table-zebra">
+                    <table class="table table-zebra stock-requests-table">
                         <thead>
                             <tr>
                                 <th>วันที่ขอ</th>
@@ -24,7 +24,7 @@
                                 <th>การยืนยัน</th>
                             </tr>
                         </thead>
-                        <tbody>
+                        <tbody id="stockRequestRows">
                             <?php foreach ($stockRequests as $request): ?>
                                 <tr>
                                     <td><?= h($request['created_at']) ?></td>

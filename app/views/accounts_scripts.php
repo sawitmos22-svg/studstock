@@ -12,57 +12,141 @@
             return result;
         };
 
-        document.getElementById('refreshStockRequestsBtn').addEventListener('click', () => location.reload());
-
         const stockRequestPanel = document.getElementById('stock-requests');
-        const initialPendingIds = (stockRequestPanel.dataset.pendingIds || '').split(',').filter(Boolean).sort();
-        let requestPollBusy = false;
-        const refreshPendingRequests = async () => {
-            if (requestPollBusy || document.hidden) return;
-            requestPollBusy = true;
-            try {
-                const result = await requestAccountApi({ action: 'inventory_snapshot' });
-                const freshIds = (result.requests || []).map((request) => String(request.id)).sort();
-                if (freshIds.length !== initialPendingIds.length ||
-                    freshIds.some((id, index) => id !== initialPendingIds[index])) {
-                    document.getElementById('stockRequestMsg').textContent = 'พบคำขอสต๊อกล่าสุด กำลังโหลดรายการ...';
-                    location.reload();
+        const stockRequestRows = document.getElementById('stockRequestRows');
+        const stockRequestMessage = document.getElementById('stockRequestMsg');
+        const refreshStockRequestsButton = document.getElementById('refreshStockRequestsBtn');
+        let stockRequestFingerprint = '';
+        let refreshingStockRequests = false;
+        let reviewingStockRequest = false;
+
+        const requestCell = (value) => {
+            const cell = document.createElement('td');
+            cell.textContent = value == null ? '' : String(value);
+            return cell;
+        };
+        const requestSubcell = (parent, value) => {
+            const subcell = document.createElement('small');
+            subcell.className = 'subcell';
+            subcell.textContent = value;
+            parent.append(subcell);
+        };
+        const renderStockRequests = (requests) => {
+            if (!requests.length) {
+                const row = document.createElement('tr');
+                const cell = requestCell('ไม่มีคำขอที่รออนุมัติ');
+                cell.colSpan = 8;
+                cell.className = 'muted';
+                row.append(cell);
+                stockRequestRows.replaceChildren(row);
+                return;
+            }
+
+            const rows = requests.map((request) => {
+                const row = document.createElement('tr');
+                row.dataset.requestId = request.id;
+
+                row.append(requestCell(request.created_at));
+                const requester = requestCell(request.requester_full_name);
+                requestSubcell(requester, request.requester_username);
+                row.append(requester);
+
+                const type = request.request_type === 'OUT' ? 'เบิกออก' : (request.request_type === 'IN' ? 'รับเข้า' : 'ปรับยอด');
+                row.append(requestCell(type));
+
+                const product = requestCell(request.sku);
+                requestSubcell(product, request.description || `${request.size_mm} × ${request.length_mm} mm · ${request.grade}`);
+                row.append(product);
+
+                row.append(requestCell(`${Number(request.qty).toLocaleString()} ชิ้น`));
+                row.append(requestCell(`${Number(request.current_qty).toLocaleString()} ชิ้น`));
+
+                const details = requestCell('');
+                if (request.job_ref) requestSubcell(details, `ใบงาน: ${request.job_ref}`);
+                const note = document.createTextNode(request.note || '-');
+                details.append(note);
+                row.append(details);
+
+                const actions = document.createElement('td');
+                const actionGroup = document.createElement('div');
+                actionGroup.className = 'log-actions';
+                for (const [decision, label, buttonClass] of [
+                    ['approve', 'อนุมัติ', 'btn btn-primary btn-sm review-stock-request-btn'],
+                    ['reject', 'ปฏิเสธ', 'btn btn-error btn-sm review-stock-request-btn']
+                ]) {
+                    const button = document.createElement('button');
+                    button.className = buttonClass;
+                    button.type = 'button';
+                    button.dataset.requestId = request.id;
+                    button.dataset.decision = decision;
+                    button.textContent = label;
+                    actionGroup.append(button);
                 }
+                actions.append(actionGroup);
+                row.append(actions);
+                return row;
+            });
+            stockRequestRows.replaceChildren(...rows);
+        };
+
+        const refreshStockRequests = async (showErrors = true) => {
+            if (refreshingStockRequests || reviewingStockRequest || document.hidden) return;
+            refreshingStockRequests = true;
+            const message = document.getElementById('stockRequestMsg');
+            try {
+                const result = await requestAccountApi({ action: 'pending_stock_request_count', include_requests: true });
+                const fingerprint = JSON.stringify(result.requests);
+                if (fingerprint !== stockRequestFingerprint) {
+                    renderStockRequests(result.requests);
+                    stockRequestFingerprint = fingerprint;
+                }
+                stockRequestPanel.dataset.pendingCount = result.count;
+                document.getElementById('pendingStockRequestCount').textContent = result.count.toLocaleString();
+                document.getElementById('stockRequestSummary').textContent =
+                    `มี ${result.count.toLocaleString()} รายการรอการยืนยัน · อนุมัติแล้วระบบจึงเปลี่ยนยอดคงเหลือ`;
+                if (showErrors) message.textContent = '';
             } catch (error) {
-                // Retry on the next interval if the connection is temporarily unavailable.
+                if (showErrors) message.textContent = 'ตรวจสอบคำขอใหม่ไม่สำเร็จ: ' + error.message;
             } finally {
-                requestPollBusy = false;
+                refreshingStockRequests = false;
             }
         };
-        window.setInterval(refreshPendingRequests, 5000);
-        window.addEventListener('focus', refreshPendingRequests);
+        stockRequestFingerprint = JSON.stringify([...stockRequestRows.querySelectorAll('tr[data-request-id]')].map((row) => row.dataset.requestId));
+        refreshStockRequestsButton.addEventListener('click', () => refreshStockRequests());
+        refreshStockRequests();
+        window.setInterval(refreshStockRequests, 10000);
+        window.addEventListener('focus', refreshStockRequests);
         document.addEventListener('visibilitychange', () => {
-            if (!document.hidden) refreshPendingRequests();
+            if (!document.hidden) refreshStockRequests();
         });
 
-        document.querySelectorAll('.review-stock-request-btn').forEach((button) => {
-            button.addEventListener('click', async () => {
-                const approve = button.dataset.decision === 'approve';
-                if (!window.confirm(`${approve ? 'ยืนยันอนุมัติ' : 'ยืนยันปฏิเสธ'}คำขอทำรายการสต๊อก #${button.dataset.requestId} หรือไม่?`)) return;
+        stockRequestRows.addEventListener('click', async (event) => {
+            const button = event.target.closest('.review-stock-request-btn');
+            if (!button || !stockRequestRows.contains(button)) return;
+            const approve = button.dataset.decision === 'approve';
+            if (!window.confirm(`${approve ? 'ยืนยันอนุมัติ' : 'ยืนยันปฏิเสธ'}คำขอทำรายการสต๊อก #${button.dataset.requestId} หรือไม่?`)) return;
 
-                const message = document.getElementById('stockRequestMsg');
-                document.querySelectorAll('.review-stock-request-btn').forEach((item) => { item.disabled = true; });
-                message.textContent = approve ? 'กำลังอนุมัติคำขอ...' : 'กำลังปฏิเสธคำขอ...';
-                try {
-                    const result = await requestAccountApi({
-                        action: 'review_stock_request',
-                        request_id: button.dataset.requestId,
-                        decision: button.dataset.decision
-                    });
-                    message.textContent = approve
-                        ? `อนุมัติคำขอแล้ว คงเหลือใหม่ ${Number(result.balance_after).toLocaleString()} ชิ้น`
-                        : 'ปฏิเสธคำขอแล้ว';
-                    setTimeout(() => location.reload(), 800);
-                } catch (error) {
-                    message.textContent = error.message;
-                    document.querySelectorAll('.review-stock-request-btn').forEach((item) => { item.disabled = false; });
-                }
-            });
+            reviewingStockRequest = true;
+            stockRequestRows.querySelectorAll('.review-stock-request-btn').forEach((item) => { item.disabled = true; });
+            stockRequestMessage.textContent = approve ? 'กำลังอนุมัติคำขอ...' : 'กำลังปฏิเสธคำขอ...';
+            try {
+                const result = await requestAccountApi({
+                    action: 'review_stock_request',
+                    request_id: button.dataset.requestId,
+                    decision: button.dataset.decision
+                });
+                stockRequestMessage.textContent = approve
+                    ? `อนุมัติคำขอแล้ว คงเหลือใหม่ ${Number(result.balance_after).toLocaleString()} ชิ้น`
+                    : 'ปฏิเสธคำขอแล้ว';
+                reviewingStockRequest = false;
+                stockRequestFingerprint = '';
+                await refreshStockRequests();
+            } catch (error) {
+                stockRequestMessage.textContent = error.message;
+            } finally {
+                reviewingStockRequest = false;
+                stockRequestRows.querySelectorAll('.review-stock-request-btn').forEach((item) => { item.disabled = false; });
+            }
         });
 
         document.querySelectorAll('.toggle-password-visibility-btn').forEach((button) => {

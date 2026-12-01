@@ -31,7 +31,7 @@
                     <div class="stat card bg-base-100 shadow-sm">
                         <div class="stat-icon green">⇄</div>
                         <span>รายการทั้งหมด</span>
-                        <strong><?= number_format($transactionTotal) ?></strong>
+                        <strong id="transactionTotalCount"><?= number_format($transactionTotal) ?></strong>
                         <small>แบ่งหน้า หน้าละ 10 รายการ</small>
                     </div>
                 </section>

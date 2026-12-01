@@ -772,8 +772,56 @@ try {
             || !hash_equals($_SESSION['csrf_token'], $csrfToken)) {
             respond(['error' => 'คำขอหมดอายุหรือไม่ถูกต้อง กรุณารีเฟรชหน้าแล้วลองใหม่'], 403);
         }
-        $count = (int) db()->query("SELECT COUNT(*) FROM stock_requests WHERE status = 'PENDING'")->fetchColumn();
-        respond(['ok' => true, 'count' => $count]);
+        if (empty($data['include_requests'])) {
+            $count = (int) db()->query("SELECT COUNT(*) FROM stock_requests WHERE status = 'PENDING'")->fetchColumn();
+            respond(['ok' => true, 'count' => $count]);
+        }
+        $requests = db()->query(
+            "SELECT r.id, r.requester_username, r.requester_full_name, r.request_type, r.qty,
+                    r.job_ref, r.note, r.created_at, p.sku, p.description, p.size_mm, p.length_mm,
+                    p.grade, p.qty AS current_qty
+             FROM stock_requests r
+             JOIN products p ON p.id = r.product_id
+             WHERE r.status = 'PENDING'
+             ORDER BY r.created_at, r.id"
+        )->fetchAll();
+        respond(['ok' => true, 'count' => count($requests), 'requests' => $requests]);
+    }
+
+    if (($data['action'] ?? '') === 'live_transactions') {
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            respond(['error' => 'คำสั่งนี้ต้องใช้ POST'], 405);
+        }
+        $csrfToken = $data['csrf_token'] ?? '';
+        if (!is_string($csrfToken) || !isset($_SESSION['csrf_token'])
+            || !hash_equals($_SESSION['csrf_token'], $csrfToken)) {
+            respond(['error' => 'คำขอหมดอายุหรือไม่ถูกต้อง กรุณารีเฟรชหน้าแล้วลองใหม่'], 403);
+        }
+        $page = filter_var($data['page'] ?? 1, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        if ($page === false) {
+            respond(['error' => 'หน้าประวัติไม่ถูกต้อง'], 422);
+        }
+
+        $pdo = db();
+        $total = (int) $pdo->query('SELECT COUNT(*) FROM transactions')->fetchColumn();
+        $pageCount = max(1, (int) ceil($total / 10));
+        $page = min($page, $pageCount);
+        $offset = ($page - 1) * 10;
+        $statement = $pdo->query(
+            'SELECT t.id, t.created_at, t.txn_type, p.sku, t.qty, t.balance_after,
+                    t.user_full_name AS full_name, t.user_username AS username, t.job_ref, t.note
+             FROM transactions t
+             JOIN products p ON p.id = t.product_id
+             ORDER BY t.id DESC
+             LIMIT 10 OFFSET ' . (int) $offset
+        );
+        respond([
+            'ok' => true,
+            'page' => $page,
+            'page_count' => $pageCount,
+            'total' => $total,
+            'transactions' => $statement->fetchAll(),
+        ]);
     }
 
     if (($data['action'] ?? '') === 'review_stock_request') {

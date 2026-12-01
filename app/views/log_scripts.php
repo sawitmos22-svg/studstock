@@ -22,9 +22,9 @@
 
         document.querySelectorAll('.delete-selected-logs-btn').forEach((button) => {
             const section = button.closest('section');
-            const rowCheckboxes = [...section.querySelectorAll('.select-log-row')];
             const selectAllCheckbox = section.querySelector('.select-all-logs');
             const updateLogSelection = () => {
+                const rowCheckboxes = [...section.querySelectorAll('.select-log-row')];
                 const selectedCount = rowCheckboxes.filter((checkbox) => checkbox.checked).length;
                 button.disabled = selectedCount === 0;
                 button.textContent = selectedCount ? `ลบรายการที่เลือก (${selectedCount})` : 'ลบรายการที่เลือก';
@@ -33,17 +33,20 @@
                     selectAllCheckbox.indeterminate = selectedCount > 0 && selectedCount < rowCheckboxes.length;
                 }
             };
-            rowCheckboxes.forEach((checkbox) => checkbox.addEventListener('change', updateLogSelection));
-            selectAllCheckbox?.addEventListener('change', () => {
-                rowCheckboxes.forEach((checkbox) => {
-                    checkbox.checked = selectAllCheckbox.checked;
-                });
-                updateLogSelection();
+            section.addEventListener('change', (event) => {
+                if (event.target.matches('.select-all-logs')) {
+                    section.querySelectorAll('.select-log-row').forEach((checkbox) => {
+                        checkbox.checked = event.target.checked;
+                    });
+                    updateLogSelection();
+                } else if (event.target.matches('.select-log-row')) {
+                    updateLogSelection();
+                }
             });
             updateLogSelection();
 
             button.addEventListener('click', async () => {
-                const selectedIds = rowCheckboxes.filter((checkbox) => checkbox.checked).map((checkbox) => checkbox.value);
+                const selectedIds = [...section.querySelectorAll('.select-log-row:checked')].map((checkbox) => checkbox.value);
                 if (!selectedIds.length) return;
                 const confirmed = window.confirm(
                     `ยืนยันลบ log ที่เลือก ${selectedIds.length} รายการหรือไม่? การลบนี้ย้อนคืนไม่ได้${button.dataset.logType === 'transactions' ? ' ยอดคงเหลือสินค้าจะไม่เปลี่ยน' : ''}`

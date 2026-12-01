@@ -3,7 +3,7 @@
                 <div class="panel-title">
                     <div>
                         <h2>ประวัติรับเข้า–เบิกออก</h2>
-                        <p>หน้า <?= number_format($transactionPage) ?> / <?= number_format($transactionPages) ?> · เลือกรายการในหน้านี้เพื่อลบ</p>
+                        <p id="transactionSummary" data-page="<?= (int) $transactionPage ?>" data-manager="<?= $manager ? '1' : '0' ?>"><span id="transactionPageInfo">หน้า <?= number_format($transactionPage) ?> / <?= number_format($transactionPages) ?> · เลือกรายการในหน้านี้เพื่อลบ</span> <span id="transactionLiveStatus" role="status" aria-live="polite"></span></p>
                     </div>
                     <div class="log-actions">
                         <?php if ($manager): ?>
@@ -33,9 +33,9 @@
                                 <th>ใบงาน</th>
                             </tr>
                         </thead>
-                        <tbody>
+                        <tbody id="transactionRows">
                             <?php foreach ($recent as $r): ?>
-                                <tr>
+                                <tr data-transaction-id="<?= (int) $r['id'] ?>">
                                     <?php if ($manager): ?>
                                         <td><input class="select-log-row" type="checkbox" value="<?= h($r['id']) ?>" aria-label="เลือก log ประวัติรับเข้าและเบิกออก"></td>
                                     <?php endif; ?>
@@ -66,17 +66,15 @@
                         </tbody>
                     </table>
                 </div>
-                <?php if ($transactionPages > 1): ?>
-                    <nav class="log-pagination" aria-label="หน้าประวัติรับเข้าและเบิกออก">
-                        <?php if ($transactionPage > 1): ?>
-                            <a class="btn btn-outline btn-sm" href="index.php?txn_page=<?= $transactionPage - 1 ?>#history">‹ ก่อนหน้า</a>
-                        <?php endif; ?>
-                        <span>หน้า <?= number_format($transactionPage) ?> จาก <?= number_format($transactionPages) ?></span>
-                        <?php if ($transactionPage < $transactionPages): ?>
-                            <a class="btn btn-outline btn-sm" href="index.php?txn_page=<?= $transactionPage + 1 ?>#history">ถัดไป ›</a>
-                        <?php endif; ?>
-                    </nav>
-                <?php endif; ?>
+                <nav class="log-pagination" id="transactionPagination" aria-label="หน้าประวัติรับเข้าและเบิกออก" <?= $transactionPages <= 1 ? 'hidden' : '' ?>>
+                    <?php if ($transactionPage > 1): ?>
+                        <a class="btn btn-outline btn-sm" href="index.php?txn_page=<?= $transactionPage - 1 ?>#history">‹ ก่อนหน้า</a>
+                    <?php endif; ?>
+                    <span>หน้า <?= number_format($transactionPage) ?> จาก <?= number_format($transactionPages) ?></span>
+                    <?php if ($transactionPage < $transactionPages): ?>
+                        <a class="btn btn-outline btn-sm" href="index.php?txn_page=<?= $transactionPage + 1 ?>#history">ถัดไป ›</a>
+                    <?php endif; ?>
+                </nav>
             </section>
 
             

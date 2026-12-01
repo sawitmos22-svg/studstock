@@ -332,6 +332,156 @@
         renderResults();
         syncInventoryRows($('inventorySearch')?.value || '');
 
+        const transactionSummary = $('transactionSummary');
+        const transactionRows = $('transactionRows');
+        const transactionLiveStatus = $('transactionLiveStatus');
+        const transactionPagination = $('transactionPagination');
+        let refreshingTransactions = false;
+        const transactionCell = (value) => {
+            const cell = document.createElement('td');
+            cell.textContent = value == null ? '' : String(value);
+            return cell;
+        };
+        const transactionSubcell = (parent, value) => {
+            const subcell = document.createElement('small');
+            subcell.className = 'subcell';
+            subcell.textContent = value;
+            parent.append(subcell);
+        };
+        const renderTransactions = (rows, manager) => {
+            if (!rows.length) {
+                const row = document.createElement('tr');
+                const cell = transactionCell('ยังไม่มีประวัติรายการ');
+                cell.colSpan = manager ? 8 : 7;
+                cell.className = 'muted';
+                row.append(cell);
+                transactionRows.replaceChildren(row);
+                return;
+            }
+
+            transactionRows.replaceChildren(...rows.map((transaction) => {
+                const row = document.createElement('tr');
+                row.dataset.transactionId = transaction.id;
+                if (manager) {
+                    const selection = transactionCell('');
+                    const checkbox = document.createElement('input');
+                    checkbox.className = 'select-log-row';
+                    checkbox.type = 'checkbox';
+                    checkbox.value = transaction.id;
+                    checkbox.setAttribute('aria-label', 'เลือก log ประวัติรับเข้าและเบิกออก');
+                    selection.append(checkbox);
+                    row.append(selection);
+                }
+
+                row.append(transactionCell(transaction.created_at));
+                const typeCell = transactionCell('');
+                const badge = document.createElement('span');
+                badge.className = `badge ${transaction.txn_type === 'OUT' ? 'badge-warning' : 'badge-success'} badge-outline`;
+                badge.textContent = transaction.txn_type === 'OUT' ? 'เบิกออก' : (transaction.txn_type === 'IN' ? 'รับเข้า' : 'ปรับยอด');
+                typeCell.append(badge);
+                row.append(typeCell);
+                row.append(transactionCell(transaction.sku));
+
+                const quantity = transactionCell(Number(transaction.qty).toLocaleString());
+                if (transaction.note) transactionSubcell(quantity, transaction.note);
+                row.append(quantity);
+                row.append(transactionCell(Number(transaction.balance_after).toLocaleString()));
+
+                const user = transactionCell(transaction.full_name);
+                transactionSubcell(user, transaction.username);
+                row.append(user);
+                row.append(transactionCell(transaction.job_ref));
+                return row;
+            }));
+        };
+        const renderTransactionPagination = (page, pageCount) => {
+            transactionPagination.hidden = pageCount <= 1;
+            transactionPagination.replaceChildren();
+            if (page > 1) {
+                const previous = document.createElement('a');
+                previous.className = 'btn btn-outline btn-sm';
+                previous.href = `index.php?txn_page=${page - 1}#history`;
+                previous.textContent = '‹ ก่อนหน้า';
+                transactionPagination.append(previous);
+            }
+            const label = document.createElement('span');
+            label.textContent = `หน้า ${page.toLocaleString()} จาก ${pageCount.toLocaleString()}`;
+            transactionPagination.append(label);
+            if (page < pageCount) {
+                const next = document.createElement('a');
+                next.className = 'btn btn-outline btn-sm';
+                next.href = `index.php?txn_page=${page + 1}#history`;
+                next.textContent = 'ถัดไป ›';
+                transactionPagination.append(next);
+            }
+        };
+        const refreshTransactions = async () => {
+            if (!transactionRows || refreshingTransactions || document.hidden
+                || transactionRows.querySelector('.select-log-row:checked')) return;
+            refreshingTransactions = true;
+            try {
+                const response = await fetch('api.php', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        action: 'live_transactions',
+                        page: transactionSummary.dataset.page,
+                        csrf_token: $('txnForm').querySelector('[name="csrf_token"]').value
+                    })
+                });
+                const result = await response.json();
+                if (!response.ok) throw new Error(result.error || 'โหลดประวัติรายการไม่สำเร็จ');
+
+                const existingIds = [...transactionRows.querySelectorAll('tr[data-transaction-id]')].map((row) => row.dataset.transactionId);
+                const incomingIds = result.transactions.map((transaction) => String(transaction.id));
+                if (JSON.stringify(existingIds) !== JSON.stringify(incomingIds)) {
+                    renderTransactions(result.transactions, transactionSummary.dataset.manager === '1');
+                }
+                transactionSummary.dataset.page = result.page;
+                $('transactionPageInfo').textContent =
+                    `หน้า ${Number(result.page).toLocaleString()} / ${Number(result.page_count).toLocaleString()} · เลือกรายการในหน้านี้เพื่อลบ`;
+                $('transactionTotalCount')?.replaceChildren(document.createTextNode(Number(result.total).toLocaleString()));
+                renderTransactionPagination(result.page, result.page_count);
+                transactionLiveStatus.textContent = `อัปเดต ${new Date().toLocaleTimeString()}`;
+            } catch (error) {
+                transactionLiveStatus.textContent = 'อัปเดตไม่สำเร็จ: ' + error.message;
+            } finally {
+                refreshingTransactions = false;
+            }
+        };
+        if (transactionRows) {
+            refreshTransactions();
+            window.setInterval(refreshTransactions, 10000);
+        }
+
+        const pendingRequestBadge = $('pendingStockRequestCount');
+        let refreshingPendingRequestCount = false;
+        const refreshPendingRequestCount = async () => {
+            if (!pendingRequestBadge || refreshingPendingRequestCount || document.hidden) return;
+            refreshingPendingRequestCount = true;
+            try {
+                const response = await fetch('api.php', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        action: 'pending_stock_request_count',
+                        csrf_token: $('txnForm').querySelector('[name="csrf_token"]').value
+                    })
+                });
+                const result = await response.json();
+                if (!response.ok) throw new Error(result.error || 'โหลดจำนวนคำขอไม่สำเร็จ');
+                pendingRequestBadge.textContent = Number(result.count).toLocaleString();
+            } catch (error) {
+                transactionLiveStatus.textContent = 'ตรวจสอบคำขอสต๊อกไม่สำเร็จ: ' + error.message;
+            } finally {
+                refreshingPendingRequestCount = false;
+            }
+        };
+        if (pendingRequestBadge) {
+            refreshPendingRequestCount();
+            window.setInterval(refreshPendingRequestCount, 10000);
+        }
+
         $('type').addEventListener('change', () => {
             const isAdjust = $('type').value === 'ADJUST';
             $('qty').min = isAdjust ? '0' : '1';
