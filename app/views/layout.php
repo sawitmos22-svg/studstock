@@ -5,11 +5,10 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <title>StudBolt Stock</title>
-    <link href="https://cdn.jsdelivr.net/npm/daisyui@5" rel="stylesheet" type="text/css">
-    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4" defer></script>
-    <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js" defer></script>
+    <link rel="stylesheet" href="<?= h(APP_PUBLIC_BASE) ?>assets/framework.css?v=<?= (int) filemtime(__DIR__ . '/../../public/assets/framework.css') ?>">
+    <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js" integrity="sha384-b5Ya4Bq3qCyz39m2ISh+4DxjAIljdeFwK/BsXLuj9gugaNwAcj/ia15fxNZL9Nlx" crossorigin="anonymous" defer></script>
     <?php if ($canViewStock): ?>
-        <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js" defer></script>
+        <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js" integrity="sha384-3zSEDfvllQohrq0PHL1fOXJuC/jSOO34H46t6UQfobFOmxE5BpjjaIJY5F2/bMnU" crossorigin="anonymous" defer></script>
     <?php endif; ?>
     <link rel="stylesheet" href="<?= h(APP_PUBLIC_BASE) ?>assets/style.css?v=<?= (int) filemtime(__DIR__ . '/../../public/assets/style.css') ?>">
 </head>
@@ -37,7 +36,11 @@
         <div class="userbox">
             <span class="badge badge-primary role-pill"><?= $manager ? 'MANAGER' : ($stockStaff ? 'STOCK STAFF' : 'EMPLOYEE') ?></span>
             <span class="user-name"><?= h($u['full_name']) ?> (<?= h($u['username']) ?>)</span>
-            <a class="btn btn-ghost btn-sm logout-link" href="?logout=1">ออกจากระบบ ↗</a>
+            <form class="logout-form" action="index.php" method="post">
+                <input type="hidden" name="logout" value="1">
+                <input type="hidden" name="csrf_token" value="<?= h($csrfToken) ?>">
+                <button class="btn btn-ghost btn-sm logout-link" type="submit">ออกจากระบบ ↗</button>
+            </form>
         </div>
     </header>
 
@@ -56,7 +59,7 @@
                 <li><a data-smooth-menu href="index.php#issue">▣ &nbsp;รับเข้า / เบิกออก</a></li>
                 <li><a data-smooth-menu href="index.php#history">◷ &nbsp;ประวัติการทำรายการ</a></li>
             <?php if ($manager): ?>
-                <li><a class="<?= $page === 'accounts' ? 'active' : '' ?>" href="index.php?page=accounts#stock-requests">♙ &nbsp;คำขออนุมัติ (<span id="pendingStockRequestCount"><?= number_format($pendingStockRequestCount) ?></span>)</a></li>
+                <li><a id="approvalNavLink" class="<?= $page === 'accounts' ? 'active' : '' ?>" href="index.php?page=accounts#stock-requests" aria-label="คำขออนุมัติ <?= number_format($pendingStockRequestCount) ?> รายการรอดำเนินการ"><span aria-hidden="true">♙</span> คำขออนุมัติ <span id="pendingStockRequestCount" class="badge badge-sm" aria-hidden="true"><?= number_format($pendingStockRequestCount) ?></span></a></li>
             <?php endif; ?>
             <?php if ($canViewStock): ?>
                 <li><a data-smooth-menu href="index.php#lowStock">⚠ &nbsp;แจ้งเตือนสต๊อกต่ำ</a></li>

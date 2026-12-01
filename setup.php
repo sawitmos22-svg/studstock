@@ -3,13 +3,14 @@ declare(strict_types=1);
 
 /**
  * StudBolt Stock Management System - Web Installer & Seed Setup
- * Sets up database schema, initial admin accounts, and imports all 151 items from Excel
+ * Sets up database schema, initial admin accounts, and optionally imports the private Master CSV
  */
 
 error_reporting(E_ALL & ~E_DEPRECATED & ~E_USER_DEPRECATED);
 ini_set('display_errors', '0');
 date_default_timezone_set('Asia/Bangkok');
 
+require_once __DIR__ . '/app/security_headers.php';
 require_once __DIR__ . '/app/awarded.php';
 
 $step = $_GET['step'] ?? 'form';
@@ -33,8 +34,11 @@ $defaultHost = 'localhost';
 $defaultDbName = 'studbolt_stocks';
 $defaultUser = 'root';
 $defaultPass = 'root';
-$defaultManagerPass = 'ChangeMe123!';
-$defaultStaffPass = 'Staff123!';
+$defaultManagerPass = '';
+$defaultStaffPass = '';
+$awardedItemsFile = __DIR__ . '/app/data/awarded_items.csv';
+$awardedItemsAvailable = is_file($awardedItemsFile);
+$seedExcel = $awardedItemsAvailable;
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['run_setup'])) {
     $dbHost = trim($_POST['db_host'] ?? $defaultHost);
@@ -201,26 +205,31 @@ SQL;
         $pdo->exec("ALTER TABLE products MODIFY description VARCHAR(500) DEFAULT ''");
         $messages[] = "สร้าง / ตรวจสอบตาราง 5 ตารางหลักเรียบร้อยแล้ว";
 
-        // 5. Create / Update Default Admin & Staff Accounts
-        $userStmt = $pdo->prepare(
-            'INSERT INTO users (username, password_hash, full_name, role, active)
-             VALUES (?, ?, ?, ?, 1)
-             ON DUPLICATE KEY UPDATE password_hash = VALUES(password_hash), full_name = VALUES(full_name), role = VALUES(role), active = 1'
+        // 5. Create default accounts only when they do not already exist
+        $findUser = $pdo->prepare('SELECT id FROM users WHERE username = ? LIMIT 1');
+        $createUser = $pdo->prepare(
+            'INSERT INTO users (username, password_hash, full_name, role, active) VALUES (?, ?, ?, ?, 1)'
         );
+        foreach ([
+            [$managerUser, $managerPass, 'ผู้จัดการคลังสินค้า', 'manager'],
+            [$staffUser, $staffPass, 'พนักงานคลังสินค้า', 'stock_staff'],
+        ] as [$username, $password, $fullName, $role]) {
+            $findUser->execute([$username]);
+            if ($findUser->fetchColumn() !== false) {
+                continue;
+            }
+            if (strlen($password) < 8 || strlen($password) > 72) {
+                throw new RuntimeException("กรุณากำหนดรหัสผ่านใหม่ให้บัญชี {$username} ความยาว 8–72 ไบต์");
+            }
+            $createUser->execute([$username, password_hash($password, PASSWORD_DEFAULT), $fullName, $role]);
+            $stats['users_created']++;
+        }
 
-        $managerHash = password_hash($managerPass, PASSWORD_DEFAULT);
-        $userStmt->execute([$managerUser, $managerHash, 'ผู้จัดการคลังสินค้า', 'manager']);
-        $stats['users_created']++;
-
-        $staffHash = password_hash($staffPass, PASSWORD_DEFAULT);
-        $userStmt->execute([$staffUser, $staffHash, 'พนักงานคลังสินค้า', 'stock_staff']);
-        $stats['users_created']++;
-
-        $messages[] = "สร้างบัญชีผู้ใช้เริ่มต้น: {$managerUser} (ผู้จัดการ) และ {$staffUser} (พนักงานคลัง)";
+        $messages[] = "ตรวจสอบบัญชีเริ่มต้น {$managerUser} และ {$staffUser} แล้ว (บัญชีที่มีอยู่จะไม่เปลี่ยนรหัสผ่านหรือสถานะ)";
 
         // 6. Seed All Items from awarded_items.csv
         if ($seedExcel) {
-            $csvFile = __DIR__ . '/app/data/awarded_items.csv';
+            $csvFile = $awardedItemsFile;
             if (!file_exists($csvFile)) {
                 throw new RuntimeException("ไม่พบไฟล์ข้อมูล {$csvFile}");
             }
@@ -422,15 +431,10 @@ PHP;
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>StudBolt Stock | ตัวติดตั้งระบบ (Installer & Setup)</title>
-    <link href="https://cdn.jsdelivr.net/npm/daisyui@5" rel="stylesheet" type="text/css">
-    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <link rel="stylesheet" href="public/assets/framework.css?v=<?= (int) filemtime(__DIR__ . '/public/assets/framework.css') ?>">
     <link rel="stylesheet" href="public/assets/style.css">
-    <style>
-        body { background: #f3f6fb; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 2rem 1rem; font-family: 'Prompt', system-ui, sans-serif; }
-        .setup-card { max-width: 720px; width: 100%; }
-    </style>
 </head>
-<body>
+<body class="setup-page">
     <div class="setup-card card bg-base-100 shadow-2xl border border-base-200">
         <div class="card-body p-6 md:p-10">
             <div class="flex items-center gap-4 mb-4">
@@ -496,12 +500,13 @@ PHP;
                     </div>
                     <div class="flex justify-between text-sm py-1 border-b border-base-300">
                         <span>บัญชีผู้จัดการ (Manager):</span>
-                        <span>Username: <code class="badge badge-outline">manager</code> | รหัสผ่าน: <code class="badge badge-outline"><?= htmlspecialchars($_POST['manager_password'] ?? $defaultManagerPass) ?></code></span>
+                        <span>Username: <code class="badge badge-outline">manager</code> · ตั้งรหัสผ่านจากฟอร์มเมื่อสร้างบัญชีใหม่</span>
                     </div>
                     <div class="flex justify-between text-sm py-1">
                         <span>บัญชีพนักงานคลัง (Staff):</span>
-                        <span>Username: <code class="badge badge-outline">staff</code> | รหัสผ่าน: <code class="badge badge-outline"><?= htmlspecialchars($_POST['staff_password'] ?? $defaultStaffPass) ?></code></span>
+                        <span>Username: <code class="badge badge-outline">staff</code> · ตั้งรหัสผ่านจากฟอร์มเมื่อสร้างบัญชีใหม่</span>
                     </div>
+                    <p class="text-sm">การติดตั้งซ้ำจะไม่เปลี่ยนรหัสผ่านหรือเปิดใช้งานบัญชีเดิมอีกครั้ง</p>
                 </div>
 
                 <div class="flex gap-4">
@@ -540,25 +545,29 @@ PHP;
                             <div>
                                 <label class="label"><span class="label-text font-semibold">ผู้จัดการ (Manager)</span></label>
                                 <input type="text" name="manager_username" value="manager" class="input input-bordered w-full mb-2" readonly>
-                                <input type="text" name="manager_password" value="<?= $defaultManagerPass ?>" class="input input-bordered w-full" placeholder="รหัสผ่านผู้จัดการ" required>
+                                <input type="password" name="manager_password" value="" class="input input-bordered w-full" placeholder="กรอกเมื่อสร้างบัญชีใหม่ (อย่างน้อย 8 ตัว)" minlength="8" maxlength="72" autocomplete="new-password">
                             </div>
                             <div>
                                 <label class="label"><span class="label-text font-semibold">พนักงานคลัง (Stock Staff)</span></label>
                                 <input type="text" name="staff_username" value="staff" class="input input-bordered w-full mb-2" readonly>
-                                <input type="text" name="staff_password" value="<?= $defaultStaffPass ?>" class="input input-bordered w-full" placeholder="รหัสผ่านพนักงานคลัง" required>
+                                <input type="password" name="staff_password" value="" class="input input-bordered w-full" placeholder="กรอกเมื่อสร้างบัญชีใหม่ (อย่างน้อย 8 ตัว)" minlength="8" maxlength="72" autocomplete="new-password">
                             </div>
                         </div>
+                        <p class="text-sm text-base-content/70 mt-2">กำหนดรหัสผ่านที่ไม่ซ้ำกับค่าตัวอย่างเดิม · หากบัญชีมีอยู่แล้ว การติดตั้งซ้ำจะไม่เปลี่ยนรหัสผ่านหรือสถานะ</p>
                     </div>
 
                     <!-- Auto-Seed Option -->
                     <div class="p-4 bg-primary/5 rounded-xl border border-primary/20">
                         <label class="cursor-pointer flex items-start gap-3">
-                            <input type="checkbox" name="seed_excel" value="1" checked class="checkbox checkbox-primary mt-1">
+                            <input type="checkbox" name="seed_excel" value="1" <?= $seedExcel ? 'checked' : '' ?> <?= $awardedItemsAvailable ? '' : 'disabled' ?> class="checkbox checkbox-primary mt-1">
                             <div>
-                                <span class="font-bold text-base block text-primary">นำเข้าสินค้าทั้งหมด 151 รายการจาก Master Excel อัตโนมัติ</span>
-                                <span class="text-sm text-base-content/70">
-                                    ระบบจะแปลงขนาดนิ้วเป็น mm, วิเคราะห์เกรด/เกลียว, ตั้งจุดเตือน และลงยอดสต๊อกเริ่มต้นสำหรับ 48 รายการที่ได้รับ PO แล้ว
-                                </span>
+                                <?php if ($awardedItemsAvailable): ?>
+                                    <span class="font-bold text-base block text-primary">นำเข้ารายการสินค้าใน Master CSV อัตโนมัติ</span>
+                                    <span class="text-sm text-base-content/70">ระบบจะแปลงขนาดนิ้วเป็น mm, วิเคราะห์เกรด/เกลียว, ตั้งจุดเตือน และลงยอดสต๊อกเริ่มต้นตามข้อมูล PO</span>
+                                <?php else: ?>
+                                    <span class="font-bold text-base block text-primary">ไม่มีไฟล์ Master CSV สำหรับนำเข้า</span>
+                                    <span class="text-sm text-base-content/70">ติดตั้งต่อได้โดยไม่โหลดรายการ Master; หากต้องการใช้ข้อมูลส่วนตัว ให้วางไฟล์ app/data/awarded_items.csv ไว้ในเครื่องก่อนติดตั้ง</span>
+                                <?php endif; ?>
                             </div>
                         </label>
                     </div>

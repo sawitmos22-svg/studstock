@@ -1,0 +1,10 @@
+@import "tailwindcss";
+@plugin "daisyui" {
+    themes: corporate --default;
+}
+
+@source "../../app/views";
+@source "../../app/controllers";
+@source "../../index.php";
+@source "../../public/index.php";
+@source "../../setup.php";

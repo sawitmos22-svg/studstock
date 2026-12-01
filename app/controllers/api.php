@@ -1,5 +1,6 @@
 <?php
 require dirname(__DIR__) . '/config.php';
+require dirname(__DIR__) . '/security_headers.php';
 require dirname(__DIR__) . '/awarded.php';
 
 header('Content-Type: application/json; charset=utf-8');
@@ -1063,11 +1064,22 @@ try {
         }
         $sku = trim($data['sku'] ?? '');
         $size = trim($data['size_mm'] ?? '');
-        $length = (float) ($data['length_mm'] ?? 0);
+        $lengthText = trim((string) ($data['length_mm'] ?? ''));
+        $diameterText = trim((string) ($data['diameter_mm'] ?? ''));
+        $length = is_numeric($lengthText) ? (float) $lengthText : 0;
+        $diameter = null;
+        if ($diameterText !== '') {
+            if (!is_numeric($diameterText) || !is_finite((float) $diameterText)
+                || (float) $diameterText < 0 || (float) $diameterText > 999999.99) {
+                respond(['error' => 'เส้นผ่านศูนย์กลางต้องเป็นตัวเลขตั้งแต่ 0 ถึง 999999.99 mm'], 422);
+            }
+            $diameter = (float) $diameterText;
+        }
         $grade = trim($data['grade'] ?? '');
         $qty = (int) ($data['qty'] ?? 0);
         $min = (int) ($data['min_qty'] ?? 0);
-        if (!$sku || !$size || $length <= 0 || !$grade || $qty < 0 || $min < 0) {
+        if (!$sku || !$size || !is_finite($length) || $length <= 0 || $length > 999999.99
+            || !$grade || $qty < 0 || $min < 0) {
             respond(['error' => 'กรุณากรอก SKU ขนาด ความยาว เกรด และจำนวนให้ถูกต้อง'], 422);
         }
 
@@ -1080,7 +1092,7 @@ try {
         $statement->execute([
             $sku,
             $size,
-            ($data['diameter_mm'] ?? '') !== '' ? (float) $data['diameter_mm'] : null,
+            $diameter,
             $length,
             $grade,
             trim($data['standard_name'] ?? ''),
@@ -1113,13 +1125,19 @@ try {
         if ($u['role'] !== 'manager') {
             respond(['error' => 'เฉพาะผู้จัดการเท่านั้น'], 403);
         }
-        $pid = filter_var($data['product_id'] ?? null, FILTER_VALIDATE_INT);
-        $minQty = filter_var($data['min_qty'] ?? null, FILTER_VALIDATE_INT);
         $csrfToken = (string) ($data['csrf_token'] ?? '');
         if (!isset($_SESSION['csrf_token']) || !hash_equals($_SESSION['csrf_token'], $csrfToken)) {
             respond(['error' => 'คำขอหมดอายุหรือไม่ถูกต้อง กรุณารีเฟรชหน้าแล้วลองใหม่'], 403);
         }
-        if ($pid === false || $pid < 1 || $minQty === false || $minQty < 0 || $minQty > 2147483647) {
+        if (!isset($data['product_id']) || $data['product_id'] === '') {
+            respond(['error' => 'กรุณาเลือกสินค้าก่อนบันทึกจุดเตือน'], 422);
+        }
+        $pid = filter_var($data['product_id'], FILTER_VALIDATE_INT);
+        if ($pid === false || $pid < 1) {
+            respond(['error' => 'รหัสสินค้าที่เลือกไม่ถูกต้อง'], 422);
+        }
+        $minQty = filter_var($data['min_qty'] ?? null, FILTER_VALIDATE_INT);
+        if ($minQty === false || $minQty < 0 || $minQty > 2147483647) {
             respond(['error' => 'กรุณาระบุจุดเตือนเป็นจำนวนเต็มตั้งแต่ 0 ขึ้นไป'], 422);
         }
         $statement = db()->prepare('UPDATE products SET min_qty = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ? AND active = 1');
@@ -1235,59 +1253,69 @@ try {
         respond(['ok' => true]);
     }
 
-    if (($data['action'] ?? '') === 'delete_user') {
+    if (($data['action'] ?? '') === 'set_user_active') {
         if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
             respond(['error' => 'คำสั่งนี้ต้องใช้ POST'], 405);
         }
         if ($u['role'] !== 'manager') {
-            respond(['error' => 'เฉพาะผู้จัดการเท่านั้นที่ลบบัญชีผู้ใช้ได้'], 403);
+            respond(['error' => 'เฉพาะผู้จัดการเท่านั้นที่เปลี่ยนสถานะบัญชีได้'], 403);
         }
         $csrfToken = (string) ($data['csrf_token'] ?? '');
         if (!isset($_SESSION['csrf_token']) || !hash_equals($_SESSION['csrf_token'], $csrfToken)) {
             respond(['error' => 'คำขอหมดอายุหรือไม่ถูกต้อง กรุณารีเฟรชหน้าแล้วลองใหม่'], 403);
         }
         $userId = filter_var($data['user_id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
-        if ($userId === false) {
+        $active = filter_var($data['active'] ?? null, FILTER_VALIDATE_INT);
+        if ($userId === false || !in_array($active, [0, 1], true)) {
             respond(['error' => 'บัญชีผู้ใช้ที่เลือกไม่ถูกต้อง'], 422);
         }
-        if ($userId === (int) $u['id']) {
-            respond(['error' => 'ไม่สามารถลบบัญชีของตัวเองได้'], 422);
+        if ($userId === (int) $u['id'] && $active === 0) {
+            respond(['error' => 'ไม่สามารถระงับบัญชีของตัวเองได้'], 422);
         }
 
         $pdo = db();
         $pdo->beginTransaction();
-        $findUser = $pdo->prepare('SELECT id, username, full_name, role FROM users WHERE id = ? FOR UPDATE');
+        // Serialize account status changes so concurrent requests cannot disable every manager.
+        $pdo->query(
+            "SELECT id FROM users WHERE role = 'manager' ORDER BY id FOR UPDATE"
+        )->fetchAll(PDO::FETCH_COLUMN);
+        $findUser = $pdo->prepare('SELECT id, username, full_name, role, active FROM users WHERE id = ? FOR UPDATE');
         $findUser->execute([$userId]);
         $targetUser = $findUser->fetch();
         if (!$targetUser) {
             $pdo->rollBack();
-            respond(['error' => 'ไม่พบบัญชีผู้ใช้ที่ต้องการลบ'], 404);
+            respond(['error' => 'ไม่พบบัญชีผู้ใช้ที่ต้องการเปลี่ยนสถานะ'], 404);
         }
-        if ($targetUser['role'] === 'manager') {
+        if ((int) $targetUser['active'] === $active) {
+            $pdo->commit();
+            respond(['ok' => true, 'active' => $active]);
+        }
+        if ($active === 0 && $targetUser['role'] === 'manager') {
             $otherManagers = $pdo->prepare(
                 "SELECT COUNT(*) FROM users WHERE role = 'manager' AND active = 1 AND id <> ?"
             );
             $otherManagers->execute([$userId]);
             if ((int) $otherManagers->fetchColumn() === 0) {
                 $pdo->rollBack();
-                respond(['error' => 'ไม่สามารถลบผู้จัดการคนสุดท้ายที่ยังใช้งานได้'], 422);
+                respond(['error' => 'ไม่สามารถระงับผู้จัดการคนสุดท้ายที่ยังใช้งานได้'], 422);
             }
         }
 
-        $delete = $pdo->prepare('DELETE FROM users WHERE id = ?');
-        $delete->execute([$userId]);
+        $update = $pdo->prepare('UPDATE users SET active = ? WHERE id = ?');
+        $update->execute([$active, $userId]);
         $log = $pdo->prepare(
             "INSERT INTO activity_logs (user_id, username, full_name, event_type, details)
-             VALUES (?, ?, ?, 'USER_DELETE', ?)"
+             VALUES (?, ?, ?, 'USER_STATUS', ?)"
         );
         $log->execute([
             $u['id'],
             $u['username'],
             $u['full_name'],
-            'ลบบัญชีผู้ใช้ ' . $targetUser['username'] . ' (' . $targetUser['full_name'] . ')',
+            ($active === 0 ? 'ระงับ' : 'เปิดใช้งาน') . 'บัญชีผู้ใช้ '
+                . $targetUser['username'] . ' (' . $targetUser['full_name'] . ')',
         ]);
         $pdo->commit();
-        respond(['ok' => true]);
+        respond(['ok' => true, 'active' => $active]);
     }
 
     respond(['error' => 'ไม่รู้จักคำสั่ง'], 400);
@@ -1299,8 +1327,8 @@ try {
         if (($data['action'] ?? '') === 'create_user') {
             respond(['error' => 'ชื่อผู้ใช้นี้มีอยู่แล้ว กรุณาใช้ชื่ออื่น'], 409);
         }
-        if (($data['action'] ?? '') === 'delete_user') {
-            respond(['error' => 'ไม่สามารถลบบัญชีได้ เนื่องจากยังมีข้อมูลที่อ้างอิงบัญชีนี้อยู่'], 409);
+        if (($data['action'] ?? '') === 'create_product') {
+            respond(['error' => 'SKU นี้มีอยู่ในระบบแล้ว'], 409);
         }
         respond(['error' => 'SKU นี้มีอยู่แล้ว หรือพบ SKU ซ้ำในไฟล์ ระบบยกเลิกรายการทั้งหมด'], 409);
     }

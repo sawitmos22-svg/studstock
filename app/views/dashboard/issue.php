@@ -5,7 +5,7 @@
                         <h2>สแกน QR Code / ค้นหาสินค้า</h2>
                         <p>สแกน SKU จากฉลาก หรือพิมพ์รหัส Part Number / JDE เพื่อเลือกจากตารางเดียวกัน</p>
                     </div>
-                    <span class="badge badge-primary badge-outline"><?= $stockStaff ? 'STOCK IN / OUT' : 'QUICK ISSUE' ?></span>
+                    <span class="issue-mode-label"><?= $stockStaff ? 'โหมดคลัง · รับเข้า / เบิกออก' : 'โหมดเบิกเร็ว' ?></span>
                 </div>
                 <div class="scan-grid">
                     <div class="scan-box card bg-base-200/50">

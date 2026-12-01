@@ -1,5 +1,5 @@
 <?php if (!defined('APP_BOOTSTRAPPED')) { http_response_code(404); exit; } ?>
-    <script>
+    <script nonce="<?= h(APP_CSP_NONCE) ?>">
         const products = <?= json_encode(
             array_map(function ($p) {
                 return [
@@ -41,16 +41,11 @@
 
         const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
         let menuScrollFrame = null;
-        let previousScrollBehavior = null;
+        let menuScrollInstantActive = false;
         const restoreScrollBehavior = () => {
-            if (previousScrollBehavior === null) return;
-            const [value, priority] = previousScrollBehavior;
-            if (value) {
-                document.documentElement.style.setProperty('scroll-behavior', value, priority);
-            } else {
-                document.documentElement.style.removeProperty('scroll-behavior');
-            }
-            previousScrollBehavior = null;
+            if (!menuScrollInstantActive) return;
+            document.documentElement.classList.remove('menu-scroll-instant');
+            menuScrollInstantActive = false;
         };
         const cancelMenuScroll = () => {
             if (menuScrollFrame !== null) cancelAnimationFrame(menuScrollFrame);
@@ -68,12 +63,8 @@
                 return;
             }
 
-            const rootStyle = document.documentElement.style;
-            previousScrollBehavior = [
-                rootStyle.getPropertyValue('scroll-behavior'),
-                rootStyle.getPropertyPriority('scroll-behavior')
-            ];
-            rootStyle.setProperty('scroll-behavior', 'auto', 'important');
+            document.documentElement.classList.add('menu-scroll-instant');
+            menuScrollInstantActive = true;
             const duration = 650;
             let startTime = null;
             const step = (time) => {
@@ -193,42 +184,46 @@
                     const quantity = row.querySelector('[data-stock-qty]');
                     if (quantity) {
                         const strong = document.createElement('strong');
-                        strong.textContent = fresh.qty.toLocaleString();
+                        strong.textContent = fresh.qty.toLocaleString('en-US');
                         quantity.replaceChildren(strong);
                     }
                     const status = row.lastElementChild;
                     if (status) {
                         const badge = document.createElement('span');
-                        badge.className = fresh.min_qty > 0 && fresh.qty <= fresh.min_qty
-                            ? 'badge badge-warning'
-                            : (fresh.min_qty === 0 ? 'badge badge-outline' : 'badge badge-success');
-                        badge.textContent = fresh.min_qty > 0 && fresh.qty <= fresh.min_qty
-                            ? 'ใกล้หมด'
-                            : (fresh.min_qty === 0 ? 'ตั้งจุดเตือน' : 'ปกติ');
+                        badge.className = fresh.qty <= 0
+                            ? 'badge badge-error'
+                            : (fresh.min_qty > 0 && fresh.qty <= fresh.min_qty
+                                ? 'badge badge-warning'
+                                : (fresh.min_qty === 0 ? 'badge badge-outline' : 'badge badge-success'));
+                        badge.textContent = fresh.qty <= 0
+                            ? 'หมดสต๊อก'
+                            : (fresh.min_qty > 0 && fresh.qty <= fresh.min_qty
+                                ? 'ใกล้หมด'
+                                : (fresh.min_qty === 0 ? 'ตั้งจุดเตือน' : 'ปกติ'));
                         status.replaceChildren(badge);
                     }
                 });
             });
             renderResults($('search')?.value || '');
             const selectedQty = $('selectedProduct')?.querySelector('.stock-number strong');
-            if (selected && selectedQty) selectedQty.textContent = selected.qty.toLocaleString();
+            if (selected && selectedQty) selectedQty.textContent = selected.qty.toLocaleString('en-US');
             const totalPieces = nextProducts.reduce((sum, item) => sum + item.qty, 0);
-            const lowProducts = nextProducts.filter((item) => item.min_qty > 0 && item.qty <= item.min_qty);
+            const lowProducts = nextProducts.filter((item) => item.qty <= 0 || (item.min_qty > 0 && item.qty <= item.min_qty));
             const skuStat = document.querySelector('[data-live-stat="skus"]');
             const piecesStat = document.querySelector('[data-live-stat="pieces"]');
             const lowStat = document.querySelector('[data-live-stat="low"]');
-            if (skuStat) skuStat.textContent = nextProducts.length.toLocaleString();
-            if (piecesStat) piecesStat.textContent = totalPieces.toLocaleString();
-            if (lowStat) lowStat.textContent = lowProducts.length.toLocaleString();
+            if (skuStat) skuStat.textContent = nextProducts.length.toLocaleString('en-US');
+            if (piecesStat) piecesStat.textContent = totalPieces.toLocaleString('en-US');
+            if (lowStat) lowStat.textContent = lowProducts.length.toLocaleString('en-US');
             const lowCount = document.getElementById('lowStockCount');
             const lowList = document.getElementById('lowStockList');
-            if (lowCount) lowCount.textContent = lowProducts.length.toLocaleString() + ' รายการ';
+            if (lowCount) lowCount.textContent = lowProducts.length.toLocaleString('en-US') + ' รายการ';
             if (lowList) {
                 lowList.replaceChildren();
                 if (!lowProducts.length) {
                     const empty = document.createElement('p');
                     empty.className = 'muted';
-                    empty.textContent = 'ไม่มีสินค้าใกล้หมดในขณะนี้';
+                    empty.textContent = 'ไม่มีสินค้าใกล้หมดหรือหมดสต๊อก';
                     lowList.append(empty);
                 } else {
                     lowProducts.slice(0, 10).forEach((item) => {
@@ -237,14 +232,18 @@
                         const details = document.createElement('div');
                         const sku = document.createElement('b'); sku.textContent = item.sku; details.append(sku);
                         const desc = document.createElement('small'); desc.textContent = (item.size_mm || '') + ' · ' + (item.grade || ''); details.append(desc);
-                        const quantity = document.createElement('strong'); quantity.textContent = item.qty.toLocaleString() + ' ชิ้น';
-                        const minimum = document.createElement('span'); minimum.className = 'badge badge-warning badge-outline'; minimum.textContent = 'ขั้นต่ำ ' + item.min_qty.toLocaleString();
+                        const quantity = document.createElement('strong'); quantity.textContent = item.qty.toLocaleString('en-US') + ' ชิ้น';
+                        const minimum = document.createElement('span');
+                        minimum.className = item.min_qty > 0 ? 'badge badge-warning badge-outline' : 'badge badge-error badge-outline';
+                        minimum.textContent = item.min_qty > 0
+                            ? 'ขั้นต่ำ ' + item.min_qty.toLocaleString('en-US')
+                            : 'ยังไม่ตั้งจุดเตือน';
                         row.append(icon, details, quantity, minimum); lowList.append(row);
                     });
                 }
             }
             const updatedAt = document.getElementById('stockLiveUpdated');
-            if (updatedAt) updatedAt.textContent = 'อัปเดต ' + new Date().toLocaleTimeString();
+            if (updatedAt) updatedAt.textContent = 'อัปเดต ' + new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
         }
 
         async function refreshStockSnapshot() {
@@ -288,7 +287,7 @@
                         <b>${esc(p.sku)}</b>
                         <small>${esc(p.size_mm)} · ${esc(p.grade)}</small>
                     </span>
-                    <strong class="${p.min_qty > 0 && p.qty <= p.min_qty ? 'qty-low' : ''}">${p.qty.toLocaleString()} ชิ้น</strong>
+                    <strong class="${p.qty <= 0 || (p.min_qty > 0 && p.qty <= p.min_qty) ? 'qty-low' : ''}">${p.qty.toLocaleString('en-US')} ชิ้น</strong>
                 </button>
             `).join('') || '<p class="muted">ไม่พบสินค้า</p>';
 
@@ -311,7 +310,7 @@
                 </div>
                 <div class="stock-number">
                     <small>คงเหลือ</small>
-                    <strong>${selected.qty.toLocaleString()}</strong>
+                    <strong>${selected.qty.toLocaleString('en-US')}</strong>
                     <small>ชิ้น</small>
                 </div>
             `;
@@ -398,10 +397,10 @@
                 row.append(typeCell);
                 row.append(transactionCell(transaction.sku));
 
-                const quantity = transactionCell(Number(transaction.qty).toLocaleString());
+                const quantity = transactionCell(Number(transaction.qty).toLocaleString('en-US'));
                 if (transaction.note) transactionSubcell(quantity, transaction.note);
                 row.append(quantity);
-                row.append(transactionCell(Number(transaction.balance_after).toLocaleString()));
+                row.append(transactionCell(Number(transaction.balance_after).toLocaleString('en-US')));
 
                 const user = transactionCell(transaction.full_name);
                 transactionSubcell(user, transaction.username);
@@ -421,7 +420,7 @@
                 transactionPagination.append(previous);
             }
             const label = document.createElement('span');
-            label.textContent = `หน้า ${page.toLocaleString()} จาก ${pageCount.toLocaleString()}`;
+            label.textContent = `หน้า ${page.toLocaleString('en-US')} จาก ${pageCount.toLocaleString('en-US')}`;
             transactionPagination.append(label);
             if (page < pageCount) {
                 const next = document.createElement('a');
@@ -455,10 +454,10 @@
                 }
                 transactionSummary.dataset.page = result.page;
                 $('transactionPageInfo').textContent =
-                    `หน้า ${Number(result.page).toLocaleString()} / ${Number(result.page_count).toLocaleString()} · เลือกรายการในหน้านี้เพื่อลบ`;
-                $('transactionTotalCount')?.replaceChildren(document.createTextNode(Number(result.total).toLocaleString()));
+                    `หน้า ${Number(result.page).toLocaleString('en-US')} / ${Number(result.page_count).toLocaleString('en-US')} · เลือกรายการในหน้านี้เพื่อลบ`;
+                $('transactionTotalCount')?.replaceChildren(document.createTextNode(Number(result.total).toLocaleString('en-US')));
                 renderTransactionPagination(result.page, result.page_count);
-                transactionLiveStatus.textContent = `อัปเดต ${new Date().toLocaleTimeString()}`;
+                transactionLiveStatus.textContent = `อัปเดต ${new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })}`;
             } catch (error) {
                 transactionLiveStatus.textContent = 'อัปเดตไม่สำเร็จ: ' + error.message;
             } finally {
@@ -486,7 +485,7 @@
                 });
                 const result = await response.json();
                 if (!response.ok) throw new Error(result.error || 'โหลดจำนวนคำขอไม่สำเร็จ');
-                pendingRequestBadge.textContent = Number(result.count).toLocaleString();
+                pendingRequestBadge.textContent = Number(result.count).toLocaleString('en-US');
             } catch (error) {
                 transactionLiveStatus.textContent = 'ตรวจสอบคำขอสต๊อกไม่สำเร็จ: ' + error.message;
             } finally {
@@ -724,7 +723,7 @@
                     if (!response.ok) throw new Error(json.error || 'เคลียร์สต๊อกไม่สำเร็จ');
 
                     message.textContent = json.cleared
-                        ? `เคลียร์สต๊อกสำเร็จ ${json.cleared.toLocaleString()} SKU รวม ${json.units.toLocaleString()} ชิ้น`
+                        ? `เคลียร์สต๊อกสำเร็จ ${json.cleared.toLocaleString('en-US')} SKU รวม ${json.units.toLocaleString('en-US')} ชิ้น`
                         : 'ไม่มีสินค้าคงเหลือให้เคลียร์';
                     setTimeout(() => location.reload(), 1200);
                 } catch (error) {
@@ -767,7 +766,7 @@
                 const checkboxes = [...document.querySelectorAll('.select-qr-product')];
                 const selectedCount = checkboxes.filter((checkbox) => checkbox.checked).length;
                 printSelectedQrButton.disabled = selectedCount === 0;
-                printSelectedQrButton.textContent = `พิมพ์ QR ที่เลือก (${selectedCount})`;
+                printSelectedQrButton.textContent = `พิมพ์ QR ที่เลือก (${selectedCount.toLocaleString('en-US')})`;
                 selectAllQrProducts.checked = checkboxes.length > 0 && selectedCount === checkboxes.length;
                 selectAllQrProducts.indeterminate = selectedCount > 0 && selectedCount < checkboxes.length;
             };
@@ -857,7 +856,7 @@
                             correctLevel: window.QRCode.CorrectLevel.M
                         });
                     });
-                    $('qrLabelNote').textContent = 'QR นี้บันทึก SKU เพื่อใช้ค้นหาสินค้าในระบบ · ' + productIds.length + ' รายการ';
+                    $('qrLabelNote').textContent = 'QR นี้บันทึก SKU เพื่อใช้ค้นหาสินค้าในระบบ · ' + productIds.length.toLocaleString('en-US') + ' รายการ';
                     $('qrLabelDialog').showModal();
                 } catch (error) {
                     labelList.replaceChildren();
@@ -907,6 +906,6 @@
             });
         <?php endif; ?>
     </script>
-    <?php require __DIR__ . '/log_scripts.php'; ?>
+    <?php if ($manager) require __DIR__ . '/log_scripts.php'; ?>
 </body>
 </html>

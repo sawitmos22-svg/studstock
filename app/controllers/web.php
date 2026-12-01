@@ -1,9 +1,25 @@
 <?php
 require dirname(__DIR__) . '/config.php';
+require dirname(__DIR__) . '/security_headers.php';
 require dirname(__DIR__) . '/awarded.php';
 define('APP_BOOTSTRAPPED', true);
 
+$_SESSION['csrf_token'] ??= bin2hex(random_bytes(32));
+
 if (isset($_GET['logout'])) {
+    http_response_code(405);
+    header('Allow: POST');
+    exit('กรุณาออกจากระบบผ่านแบบฟอร์ม POST');
+}
+
+if (isset($_POST['logout'])) {
+    $logoutToken = $_POST['csrf_token'] ?? '';
+    if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !is_string($logoutToken)
+        || !hash_equals($_SESSION['csrf_token'], $logoutToken)) {
+        http_response_code(403);
+        exit('คำขอออกจากระบบไม่ถูกต้อง กรุณารีเฟรชหน้าแล้วลองใหม่');
+    }
+
     if (!empty($_SESSION['user'])) {
         $logoutUser = $_SESSION['user'];
         $userExists = db()->prepare('SELECT 1 FROM users WHERE id = ? LIMIT 1');
@@ -22,7 +38,7 @@ if (isset($_GET['logout'])) {
         }
     }
     session_destroy();
-    header('Location: index.php');
+    header('Location: index.php', true, 303);
     exit;
 }
 
@@ -30,7 +46,7 @@ $error = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['login'])) {
     $stmt = db()->prepare(
-        'SELECT id, username, password_hash, full_name, role FROM users WHERE username = ? AND active = 1 LIMIT 1'
+        'SELECT id, username, password_hash, full_name, role FROM users WHERE LOWER(username) = LOWER(?) AND active = 1 LIMIT 1'
     );
     $stmt->execute([trim($_POST['username'] ?? '')]);
     $user = $stmt->fetch();
@@ -77,7 +93,7 @@ if (!in_array($page, ['dashboard', 'accounts'], true)) {
     http_response_code(404);
     exit('ไม่พบหน้าที่ต้องการ');
 }
-$csrfToken = $_SESSION['csrf_token'] ??= bin2hex(random_bytes(32));
+$csrfToken = $_SESSION['csrf_token'];
 $pendingStockRequestCount = $manager
     ? (int) db()->query("SELECT COUNT(*) FROM stock_requests WHERE status = 'PENDING'")->fetchColumn()
     : 0;
@@ -158,6 +174,7 @@ if (isset($_GET['export']) && $_GET['export'] === 'selected' && $manager) {
         'IMPORT' => 'นำเข้าสินค้า',
         'USER_CREATE' => 'สร้างบัญชีผู้ใช้',
         'USER_DELETE' => 'ลบบัญชีผู้ใช้',
+        'USER_STATUS' => 'เปลี่ยนสถานะบัญชี',
         'PASSWORD_CHANGE' => 'เปลี่ยนรหัสผ่าน',
         'LOG_CLEAR' => 'ล้างประวัติ log',
         'STOCK_REQUEST' => 'ส่งคำขอสต๊อก',
@@ -327,6 +344,7 @@ if (isset($_GET['export']) && $_GET['export'] === 'activity' && $manager) {
         'IMPORT' => 'นำเข้าสินค้า',
         'USER_CREATE' => 'สร้างบัญชีผู้ใช้',
         'USER_DELETE' => 'ลบบัญชีผู้ใช้',
+        'USER_STATUS' => 'เปลี่ยนสถานะบัญชี',
         'PASSWORD_CHANGE' => 'เปลี่ยนรหัสผ่าน',
         'LOG_CLEAR' => 'ล้างประวัติ log',
         'STOCK_REQUEST' => 'ส่งคำขอสต๊อก',
@@ -367,16 +385,16 @@ if (isset($_GET['export']) && $_GET['export'] === 'products' && $manager) {
 
     foreach ($rows as $r) {
         fputcsv($out, [
-            $r['sku'],
-            $r['size_mm'],
+            $csvSafeText($r['sku']),
+            $csvSafeText($r['size_mm']),
             $r['diameter_mm'],
             $r['length_mm'],
-            $r['grade'],
-            $r['standard_name'],
-            $r['description'],
+            $csvSafeText($r['grade']),
+            $csvSafeText($r['standard_name']),
+            $csvSafeText($r['description']),
             $r['qty'],
             $r['min_qty'],
-            $r['location_code'],
+            $csvSafeText($r['location_code']),
         ]);
     }
 
@@ -403,17 +421,17 @@ if (isset($_GET['export']) && in_array($_GET['export'], ['1', 'transactions'], t
         fputcsv($out, [
             $r['id'],
             $r['created_at'],
-            $r['txn_type'],
-            $r['sku'],
-            $r['size_mm'],
+            $csvSafeText($r['txn_type']),
+            $csvSafeText($r['sku']),
+            $csvSafeText($r['size_mm']),
             $r['length_mm'],
-            $r['grade'],
+            $csvSafeText($r['grade']),
             $r['qty'],
             $r['balance_after'],
-            $r['full_name'],
-            $r['username'],
-            $r['job_ref'],
-            $r['note'],
+            $csvSafeText($r['full_name']),
+            $csvSafeText($r['username']),
+            $csvSafeText($r['job_ref']),
+            $csvSafeText($r['note']),
         ]);
     }
 
@@ -462,14 +480,18 @@ foreach ($databaseProducts as $product) {
     $productsBySku[strtolower((string) $product['sku'])] = $product;
 }
 
+$awardedCatalogAvailable = is_file(dirname(__DIR__) . '/data/awarded_items.csv');
 [$awardedHeaders, $awardedItems] = loadAwardedItems();
 $awardedCatalog = [];
 $catalogSkus = [];
+$masterItemsWithoutSku = 0;
 foreach ($awardedItems as $item) {
     $sku = awardedCatalogSku((string) ($item[4] ?? ''), (string) ($item[3] ?? ''));
     $product = $sku !== '' ? ($productsBySku[strtolower($sku)] ?? null) : null;
     if ($sku !== '') {
         $catalogSkus[strtolower($sku)] = true;
+    } else {
+        $masterItemsWithoutSku++;
     }
     $awardedCatalog[] = [
         'item' => $item,
@@ -520,8 +542,8 @@ foreach ($completeCatalog as $entry) {
 }
 $lowProducts = array_values(array_filter(
     $products,
-    static fn(array $product): bool => (int) $product['min_qty'] > 0
-        && (int) $product['qty'] <= (int) $product['min_qty']
+    static fn(array $product): bool => (int) $product['qty'] <= 0
+        || ((int) $product['min_qty'] > 0 && (int) $product['qty'] <= (int) $product['min_qty'])
 ));
 $totals = [
     'skus' => count($products),

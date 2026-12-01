@@ -1,5 +1,5 @@
 <?php if (!defined('APP_BOOTSTRAPPED')) { http_response_code(404); exit; } ?>
-    <script>
+    <script nonce="<?= h(APP_CSP_NONCE) ?>">
         const accountCsrfToken = <?= json_encode($csrfToken, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>;
         const requestAccountApi = async (payload) => {
             const response = await fetch('api.php', {
@@ -58,8 +58,8 @@
                 requestSubcell(product, request.description || `${request.size_mm} × ${request.length_mm} mm · ${request.grade}`);
                 row.append(product);
 
-                row.append(requestCell(`${Number(request.qty).toLocaleString()} ชิ้น`));
-                row.append(requestCell(`${Number(request.current_qty).toLocaleString()} ชิ้น`));
+                row.append(requestCell(`${Number(request.qty).toLocaleString('en-US')} ชิ้น`));
+                row.append(requestCell(`${Number(request.current_qty).toLocaleString('en-US')} ชิ้น`));
 
                 const details = requestCell('');
                 if (request.job_ref) requestSubcell(details, `ใบงาน: ${request.job_ref}`);
@@ -69,7 +69,7 @@
 
                 const actions = document.createElement('td');
                 const actionGroup = document.createElement('div');
-                actionGroup.className = 'log-actions';
+                actionGroup.className = 'stock-request-actions';
                 for (const [decision, label, buttonClass] of [
                     ['approve', 'อนุมัติ', 'btn btn-primary btn-sm review-stock-request-btn'],
                     ['reject', 'ปฏิเสธ', 'btn btn-error btn-sm review-stock-request-btn']
@@ -101,9 +101,13 @@
                     stockRequestFingerprint = fingerprint;
                 }
                 stockRequestPanel.dataset.pendingCount = result.count;
-                document.getElementById('pendingStockRequestCount').textContent = result.count.toLocaleString();
+                document.getElementById('pendingStockRequestCount').textContent = result.count.toLocaleString('en-US');
+                document.getElementById('approvalNavLink').setAttribute(
+                    'aria-label',
+                    `คำขออนุมัติ ${result.count.toLocaleString('en-US')} รายการรอดำเนินการ`
+                );
                 document.getElementById('stockRequestSummary').textContent =
-                    `มี ${result.count.toLocaleString()} รายการรอการยืนยัน · อนุมัติแล้วระบบจึงเปลี่ยนยอดคงเหลือ`;
+                    `มี ${result.count.toLocaleString('en-US')} รายการรอการยืนยัน · อนุมัติแล้วระบบจึงเปลี่ยนยอดคงเหลือ`;
                 if (showErrors) message.textContent = '';
             } catch (error) {
                 if (showErrors) message.textContent = 'ตรวจสอบคำขอใหม่ไม่สำเร็จ: ' + error.message;
@@ -136,7 +140,7 @@
                     decision: button.dataset.decision
                 });
                 stockRequestMessage.textContent = approve
-                    ? `อนุมัติคำขอแล้ว คงเหลือใหม่ ${Number(result.balance_after).toLocaleString()} ชิ้น`
+                    ? `อนุมัติคำขอแล้ว คงเหลือใหม่ ${Number(result.balance_after).toLocaleString('en-US')} ชิ้น`
                     : 'ปฏิเสธคำขอแล้ว';
                 reviewingStockRequest = false;
                 stockRequestFingerprint = '';
@@ -215,30 +219,26 @@
             }
         });
 
-        document.querySelectorAll('.delete-user-btn').forEach((button) => {
+        document.querySelectorAll('.set-user-active-btn').forEach((button) => {
             button.addEventListener('click', async () => {
-                const confirmed = window.confirm(`ยืนยันลบบัญชี "${button.dataset.userName}" หรือไม่? ประวัติรายการเดิมจะยังคงอยู่`);
+                const active = button.dataset.active !== '1';
+                const action = active ? 'เปิดใช้งาน' : 'ระงับ';
+                const confirmed = window.confirm(`ยืนยัน${action}บัญชี "${button.dataset.userName}" หรือไม่? ประวัติรายการเดิมจะยังคงอยู่`);
                 if (!confirmed) return;
 
                 button.disabled = true;
-                button.textContent = 'กำลังลบ...';
+                button.textContent = active ? 'กำลังเปิดใช้งาน...' : 'กำลังระงับ...';
                 try {
-                    const response = await fetch('api.php', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({
-                            action: 'delete_user',
-                            user_id: button.dataset.userId,
-                            csrf_token: accountCsrfToken
-                        })
+                    await requestAccountApi({
+                        action: 'set_user_active',
+                        user_id: Number(button.dataset.userId),
+                        active: active ? 1 : 0
                     });
-                    const result = await response.json();
-                    if (!response.ok) throw new Error(result.error || 'ลบบัญชีไม่สำเร็จ');
                     location.reload();
                 } catch (error) {
                     window.alert(error.message);
                     button.disabled = false;
-                    button.textContent = 'ลบบัญชี';
+                    button.textContent = active ? 'เปิดใช้งาน' : 'ระงับบัญชี';
                 }
             });
         });

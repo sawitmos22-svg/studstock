@@ -1,5 +1,5 @@
 <?php if (!defined('APP_BOOTSTRAPPED')) { http_response_code(404); exit; } ?>
-    <script>
+    <script nonce="<?= h(APP_CSP_NONCE) ?>">
         const exportDatasetCheckboxes = [...document.querySelectorAll('.select-export-dataset')];
         const exportSelectedButton = document.getElementById('exportSelectedDatasetsBtn');
         const selectAllDatasetsCheckbox = document.getElementById('selectAllExportDatasets');

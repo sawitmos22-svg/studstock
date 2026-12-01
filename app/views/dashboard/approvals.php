@@ -43,7 +43,7 @@
                                         <?= h($request['note'] !== '' ? $request['note'] : '-') ?>
                                     </td>
                                     <td>
-                                        <div class="log-actions">
+                                        <div class="stock-request-actions">
                                             <button class="btn btn-primary btn-sm review-stock-request-btn" type="button" data-request-id="<?= (int) $request['id'] ?>" data-decision="approve">อนุมัติ</button>
                                             <button class="btn btn-error btn-sm review-stock-request-btn" type="button" data-request-id="<?= (int) $request['id'] ?>" data-decision="reject">ปฏิเสธ</button>
                                         </div>

@@ -36,7 +36,7 @@
                 <p class="muted">รองรับไฟล์ Master Awarded items (ชีตแรก) หรือเทมเพลต sku, size_mm, diameter_mm, length_mm, grade, standard_name, description, qty, min_qty, location_code</p>
                 <p class="muted">สินค้าใหม่เริ่มที่คงเหลือ 0 และจุดเตือน 0 เพื่อไม่เดาจำนวนสต๊อกจากยอด PO; ตั้งยอดและจุดเตือนหลังตรวจนับได้ในตาราง · แถวที่ไม่มี Part Number/JDE จะแสดงในตาราง Excel แต่ยังไม่สร้าง SKU</p>
                 <label class="stock-clear-confirm">
-                    <input type="checkbox" name="replace_catalog" value="1" checked>
+                    <input type="checkbox" name="replace_catalog" value="1">
                     <span>ซิงก์กับ Excel: ซ่อนสินค้าเดิมที่ไม่อยู่ในไฟล์ (ไม่ลบยอดหรือประวัติ)</span>
                 </label>
                 <p class="muted">ถ้า SKU เดิมมีอยู่ ระบบจะอัปเดตรายละเอียดแต่คงยอดสต๊อกและจุดเตือนไว้</p>
@@ -74,6 +74,7 @@
                     <div>
                         <label>SIZE *</label>
                         <input class="input input-bordered" name="size_mm" required placeholder="DIA 3/4 IN X 5-1/2 IN LG">
+                        <small class="muted">บันทึกตามคอลัมน์ SIZE ใน Master (อาจเป็นหน่วย IN); ช่อง mm อยู่ด้านล่าง</small>
                     </div>
                     <div>
                         <label>Thread</label>
@@ -86,11 +87,11 @@
                     <p class="product-form-section">ข้อมูลสต๊อกระบบ — แยกจากคอลัมน์ยอด PO ใน Excel</p>
                     <div>
                         <label>เส้นผ่านศูนย์กลาง (mm)</label>
-                        <input class="input input-bordered" name="diameter_mm" type="number" step="0.01">
+                        <input class="input input-bordered" name="diameter_mm" type="number" min="0" max="999999.99" step="0.01">
                     </div>
                     <div>
                         <label>ความยาว (mm) *</label>
-                        <input class="input input-bordered" name="length_mm" type="number" step="0.01" required>
+                        <input class="input input-bordered" name="length_mm" type="number" min="0.01" max="999999.99" step="0.01" required>
                     </div>
                     <div>
                         <label>จำนวนตั้งต้นในสต๊อกระบบ (ชิ้น)</label>

@@ -14,7 +14,7 @@
                         <div class="stat-icon blue">▦</div>
                         <span>SKU ทั้งหมด</span>
                         <strong><span data-live-stat="skus"><?= number_format($totals['skus']) ?></span></strong>
-                        <small>รหัสสินค้า</small>
+                        <small>Master <?= number_format(count($awardedItems)) ?> รายการ · <?= number_format($masterItemsWithoutSku) ?> รายการไม่มี Part Number/JDE</small>
                     </div>
                     <div class="stat card bg-base-100 shadow-sm">
                         <div class="stat-icon cyan">▤</div>
@@ -26,7 +26,7 @@
                         <div class="stat-icon orange">⚠</div>
                         <span>สินค้าใกล้หมด</span>
                         <strong><span data-live-stat="low"><?= number_format($totals['low_count']) ?></span></strong>
-                        <small>SKU ถึงจุดขั้นต่ำ</small>
+                        <small>ถึงจุดขั้นต่ำหรือหมดสต๊อก</small>
                     </div>
                     <div class="stat card bg-base-100 shadow-sm">
                         <div class="stat-icon green">⇄</div>

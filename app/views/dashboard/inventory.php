@@ -3,8 +3,13 @@
                 <section id="inventory" class="panel card bg-base-100 shadow-sm">
                     <div class="panel-title">
                         <div>
-                            <h2>รายการสินค้า Stud Bolt ตาม Excel</h2>
-                            <p>ตารางเดียวกับไฟล์ Master Awarded items · ยอดคงเหลือและจุดเตือนมาจากสต๊อกในระบบ ไม่ใช่จำนวน PO</p>
+                            <?php if ($awardedCatalogAvailable): ?>
+                                <h2>รายการสินค้า Stud Bolt ตาม Excel</h2>
+                                <p>ตารางเดียวกับไฟล์ Master Awarded items · ยอดคงเหลือและจุดเตือนมาจากสต๊อกในระบบ ไม่ใช่จำนวน PO</p>
+                            <?php else: ?>
+                                <h2>รายการสินค้าในสต๊อก</h2>
+                                <p class="muted" role="status">ไม่พบไฟล์ Master CSV · กำลังแสดงเฉพาะสินค้าที่เพิ่มในฐานข้อมูล</p>
+                            <?php endif; ?>
                             <small id="stockLiveUpdated" class="muted" aria-live="polite">กำลังเชื่อมข้อมูลสต๊อกล่าสุด...</small>
                         </div>
                         <?php if ($manager): ?>
@@ -23,7 +28,9 @@
                         </form>
                         <?php if ($manager): ?>
                             <div class="table-actions">
-                                <a class="btn btn-outline" href="?export=awarded_items">⇩ ส่งออกรายการ Excel</a>
+                                <?php if ($awardedCatalogAvailable): ?>
+                                    <a class="btn btn-outline" href="?export=awarded_items">⇩ ส่งออกรายการ Excel</a>
+                                <?php endif; ?>
                                 <a class="btn btn-outline" href="?export=products">⇩ ส่งออกสินค้าสต๊อก</a>
                                 <button class="btn btn-outline" id="importProductsBtn" type="button">นำเข้า / ซิงก์รายการ Excel</button>
                             </div>
@@ -31,14 +38,14 @@
                     </div>
 
                     <div class="table-wrap">
-                        <table class="table table-zebra stock-products-table awarded-items-table" id="stockTable">
+                        <table class="table table-zebra stock-products-table awarded-items-table<?= $manager ? ' has-qr-selection' : '' ?>" id="stockTable">
                             <thead>
                                 <tr>
                                     <?php if ($manager): ?>
-                                        <th><input id="selectAllQrProducts" type="checkbox" aria-label="เลือกสินค้าทั้งหมดในหน้านี้สำหรับพิมพ์ QR"></th>
+                                        <th class="stock-qr-selection-column"><input id="selectAllQrProducts" type="checkbox" aria-label="เลือกสินค้าทั้งหมดในหน้านี้สำหรับพิมพ์ QR"></th>
                                     <?php endif; ?>
-                                    <?php foreach ($awardedHeaders as $header): ?>
-                                        <th><?= nl2br(h($header)) ?></th>
+                                    <?php foreach ($awardedHeaders as $index => $header): ?>
+                                        <th class="<?= (int) $index === 4 ? 'stock-sku-column' : '' ?>"><?= nl2br(h($header)) ?></th>
                                     <?php endforeach; ?>
                                     <th>คงเหลือ</th>
                                     <th>จุดเตือน</th>
@@ -56,7 +63,7 @@
                                     ?>
                                     <tr class="stock-product-row" <?= $product ? 'data-product-id="' . (int) $product['id'] . '"' : '' ?> data-search="<?= h(implode(' ', array_merge($item, [$entry['sku'], (string) $qty]))) ?>">
                                         <?php if ($manager): ?>
-                                            <td>
+                                            <td class="stock-qr-selection-column">
                                                 <?php if ($canPrintQr): ?>
                                                     <input class="select-qr-product" type="checkbox" value="<?= (int) $product['id'] ?>" aria-label="เลือกรหัส <?= h($entry['sku']) ?> เพื่อพิมพ์ QR">
                                                 <?php else: ?>
@@ -65,7 +72,7 @@
                                             </td>
                                         <?php endif; ?>
                                         <?php foreach ($item as $index => $value): ?>
-                                            <td>
+                                            <td class="<?= (int) $index === 4 ? 'stock-sku-column' : '' ?>">
                                                 <?php if ((int) $index === 4): ?>
                                                     <strong><?= h($value !== '' ? $value : ($entry['sku'] ?: '-')) ?></strong>
                                                     <?php if ($manager && $product): ?>
@@ -93,6 +100,8 @@
                                         <td>
                                             <?php if ($product === null): ?>
                                                 <span class="badge badge-outline">ไม่มี SKU</span>
+                                            <?php elseif ($qty <= 0): ?>
+                                                <span class="badge badge-error">หมดสต๊อก</span>
                                             <?php elseif ($minQty > 0 && $qty <= $minQty): ?>
                                                 <span class="badge badge-warning">ใกล้หมด</span>
                                             <?php elseif ($minQty === 0): ?>
@@ -132,7 +141,7 @@
                     <div class="panel-title">
                         <div>
                             <h2>แจ้งเตือนสินค้าใกล้หมด</h2>
-                            <p>แจ้งจากสินค้าชุดเดียวกับตารางและค้นหา · ต้องกำหนดจุดเตือนมากกว่า 0</p>
+                            <p>แจ้งสินค้าที่ถึงจุดเตือน รวมถึงสินค้าหมดสต๊อกที่ยังไม่ได้ตั้งจุดเตือน</p>
                         </div>
                         <span id="lowStockCount" class="badge badge-warning badge-outline"><?= count($low) ?> รายการ</span>
                     </div>
@@ -149,7 +158,11 @@
                                         <small><?= h($p['size_mm']) ?> · <?= h($p['grade']) ?></small>
                                     </div>
                                     <strong><?= number_format($p['qty']) ?> ชิ้น</strong>
-                                    <span class="badge badge-warning badge-outline">ขั้นต่ำ <?= number_format($p['min_qty']) ?></span>
+                                    <?php if ((int) $p['min_qty'] > 0): ?>
+                                        <span class="badge badge-warning badge-outline">ขั้นต่ำ <?= number_format($p['min_qty']) ?></span>
+                                    <?php else: ?>
+                                        <span class="badge badge-error badge-outline">ยังไม่ตั้งจุดเตือน</span>
+                                    <?php endif; ?>
                                 </div>
                             <?php endforeach; ?>
                         <?php endif; ?>

@@ -164,9 +164,45 @@ function awardedToProductImportRows(array $rows): array
     return $converted;
 }
 
+function awardedFallbackHeaders(): array
+{
+    return [
+        'No.',
+        'Lot Name',
+        'AWARDED Line Item Name',
+        'JDE',
+        'Part Number',
+        'AML Manufacturer',
+        'Baseline Currency',
+        'Unit of Measure',
+        'SIZE',
+        'Thread',
+        'Nut Qty',
+        'Nut Type',
+        'Nut Material',
+        'Coating',
+        'Stud Material',
+        'FORECAST Usage Quantity',
+        'Award Quantity',
+        'Total Quantity Received',
+        'PO Lot 1',
+        'PO Lot 2',
+        '',
+        'PO to Green Owner',
+    ];
+}
+
 function loadAwardedItems(): array
 {
-    $file = fopen(__DIR__ . '/data/awarded_items.csv', 'rb');
+    $filePath = __DIR__ . '/data/awarded_items.csv';
+    if (!is_file($filePath)) {
+        $headers = awardedFallbackHeaders();
+        $headers[18] = 'สั่งรวมล็อตที่ 1 + 2';
+        array_splice($headers, 19, 2);
+        return [$headers, []];
+    }
+
+    $file = fopen($filePath, 'rb');
     if ($file === false) {
         throw new RuntimeException('เปิดรายการ Excel Awarded items ไม่สำเร็จ');
     }
@@ -177,7 +213,7 @@ function loadAwardedItems(): array
             throw new RuntimeException('รูปแบบรายการ Excel Awarded items ไม่ถูกต้อง');
         }
 
-        $headers[18] = 'สั่งรวมล็อตที่ 1 + 2' . "\nPO-KT 2608055 + KT2610064";
+        $headers[18] = 'สั่งรวมล็อตที่ 1 + 2';
         array_splice($headers, 19, 2);
         $items = [];
         while (($row = fgetcsv($file, null, ',', '"', '')) !== false) {

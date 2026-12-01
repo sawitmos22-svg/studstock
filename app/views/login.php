@@ -5,25 +5,8 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>StudBolt Stock | เข้าสู่ระบบ</title>
-    <link href="https://cdn.jsdelivr.net/npm/daisyui@5" rel="stylesheet" type="text/css">
-    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <link rel="stylesheet" href="<?= h(APP_PUBLIC_BASE) ?>assets/framework.css?v=<?= (int) filemtime(__DIR__ . '/../../public/assets/framework.css') ?>">
     <link rel="stylesheet" href="<?= h(APP_PUBLIC_BASE) ?>assets/style.css">
-    <style>
-        body.login-bg {
-            min-height: 100vh;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            background: radial-gradient(ellipse at 80% 20%, rgb(222 237 255 / 60%), transparent 40rem), #f3f6fb;
-            font-family: 'Prompt', system-ui, sans-serif;
-            padding: 1.5rem;
-            margin: 0;
-        }
-        .login-card {
-            max-width: 440px;
-            width: 100%;
-        }
-    </style>
 </head>
 <body class="login-bg">
     <div class="login-card card bg-base-100 shadow-2xl border border-base-200">
@@ -55,7 +38,7 @@
                     <label class="label py-1"><span class="label-text font-semibold text-xs uppercase tracking-wider text-base-content/80">รหัสผ่าน (Password)</span></label>
                     <div class="relative">
                         <input class="input input-bordered w-full pr-10" type="password" id="loginPassword" name="password" autocomplete="current-password" required placeholder="••••••••">
-                        <button type="button" class="btn btn-ghost btn-xs absolute right-2 top-2.5 text-base-content/50" onclick="const p=document.getElementById('loginPassword'); p.type = p.type==='password'?'text':'password'; this.textContent = p.type==='password'?'👁':'🔒';">👁</button>
+                        <button id="toggleLoginPassword" type="button" class="btn btn-ghost btn-xs absolute right-2 top-2.5 text-base-content/50" aria-label="แสดงรหัสผ่าน" aria-pressed="false">👁</button>
                     </div>
                 </div>
 
@@ -65,5 +48,16 @@
             </form>
 
     </div>
+    <script nonce="<?= h(APP_CSP_NONCE) ?>">
+        document.getElementById('toggleLoginPassword').addEventListener('click', (event) => {
+            const button = event.currentTarget;
+            const password = document.getElementById('loginPassword');
+            const revealed = password.type === 'password';
+            password.type = revealed ? 'text' : 'password';
+            button.textContent = revealed ? '🔒' : '👁';
+            button.setAttribute('aria-label', revealed ? 'ซ่อนรหัสผ่าน' : 'แสดงรหัสผ่าน');
+            button.setAttribute('aria-pressed', String(revealed));
+        });
+    </script>
 </body>
 </html>

@@ -68,13 +68,15 @@
                                         >เปลี่ยนรหัสผ่าน</button>
                                         <?php if ((int) $account['id'] !== (int) $u['id']): ?>
                                             <button
-                                                class="btn btn-error btn-sm delete-user-btn"
+                                                class="btn btn-outline btn-sm set-user-active-btn"
                                                 type="button"
                                                 data-user-id="<?= (int) $account['id'] ?>"
                                                 data-user-name="<?= h($account['full_name']) ?>"
-                                            >ลบบัญชี</button>
+                                                data-active="<?= (int) $account['active'] ?>"
+                                                aria-label="<?= (int) $account['active'] === 1 ? 'ระงับบัญชี ' : 'เปิดใช้งานบัญชี ' ?><?= h($account['full_name']) ?>"
+                                            ><?= (int) $account['active'] === 1 ? 'ระงับบัญชี' : 'เปิดใช้งาน' ?></button>
                                         <?php else: ?>
-                                            <span class="muted">บัญชีปัจจุบัน</span>
+                                            <span class="muted">บัญชีปัจจุบัน · เปลี่ยนรหัสผ่านได้</span>
                                         <?php endif; ?>
                                     </td>
                                 </tr>
