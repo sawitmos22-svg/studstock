@@ -731,6 +731,35 @@ try {
         respond(['ok' => true, 'imported' => count($products), 'archived' => $archived]);
     }
 
+    if (($data['action'] ?? '') === 'inventory_snapshot') {
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            respond(['error' => 'คำสั่งนี้ต้องใช้ POST'], 405);
+        }
+        $csrfToken = $data['csrf_token'] ?? '';
+        if (!is_string($csrfToken) || !isset($_SESSION['csrf_token'])
+            || !hash_equals($_SESSION['csrf_token'], $csrfToken)) {
+            respond(['error' => 'คำขอหมดอายุหรือไม่ถูกต้อง กรุณารีเฟรชหน้าแล้วลองใหม่'], 403);
+        }
+
+        $pdo = db();
+        $products = $pdo->query(
+            'SELECT id, sku, qty, min_qty FROM products WHERE active = 1 ORDER BY id'
+        )->fetchAll();
+        $requests = [];
+        if ($u['role'] === 'manager') {
+            $requests = $pdo->query(
+                "SELECT r.id, r.requester_username, r.requester_full_name, r.request_type, r.qty,
+                        r.job_ref, r.note, r.created_at, p.sku, p.description, p.size_mm,
+                        p.length_mm, p.grade, p.qty AS current_qty
+                 FROM stock_requests r
+                 JOIN products p ON p.id = r.product_id
+                 WHERE r.status = 'PENDING'
+                 ORDER BY r.created_at, r.id"
+            )->fetchAll();
+        }
+        respond(['ok' => true, 'products' => $products, 'requests' => $requests]);
+    }
+
     if (($data['action'] ?? '') === 'pending_stock_request_count') {
         if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
             respond(['error' => 'คำสั่งนี้ต้องใช้ POST'], 405);
