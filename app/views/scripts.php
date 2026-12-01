@@ -194,7 +194,39 @@
                 });
             });
             renderResults($('search')?.value || '');
-            if (selected) choose(selected.id);
+            const selectedQty = $('selectedProduct')?.querySelector('.stock-number strong');
+            if (selected && selectedQty) selectedQty.textContent = selected.qty.toLocaleString();
+            const totalPieces = nextProducts.reduce((sum, item) => sum + item.qty, 0);
+            const lowProducts = nextProducts.filter((item) => item.min_qty > 0 && item.qty <= item.min_qty);
+            const skuStat = document.querySelector('[data-live-stat="skus"]');
+            const piecesStat = document.querySelector('[data-live-stat="pieces"]');
+            const lowStat = document.querySelector('[data-live-stat="low"]');
+            if (skuStat) skuStat.textContent = nextProducts.length.toLocaleString();
+            if (piecesStat) piecesStat.textContent = totalPieces.toLocaleString();
+            if (lowStat) lowStat.textContent = lowProducts.length.toLocaleString();
+            const lowCount = document.getElementById('lowStockCount');
+            const lowList = document.getElementById('lowStockList');
+            if (lowCount) lowCount.textContent = lowProducts.length.toLocaleString() + ' รายการ';
+            if (lowList) {
+                lowList.replaceChildren();
+                if (!lowProducts.length) {
+                    const empty = document.createElement('p');
+                    empty.className = 'muted';
+                    empty.textContent = 'ไม่มีสินค้าใกล้หมดในขณะนี้';
+                    lowList.append(empty);
+                } else {
+                    lowProducts.slice(0, 10).forEach((item) => {
+                        const row = document.createElement('div'); row.className = 'low-item';
+                        const icon = document.createElement('span'); icon.className = 'warning-icon'; icon.textContent = '!';
+                        const details = document.createElement('div');
+                        const sku = document.createElement('b'); sku.textContent = item.sku; details.append(sku);
+                        const desc = document.createElement('small'); desc.textContent = (item.size_mm || '') + ' · ' + (item.grade || ''); details.append(desc);
+                        const quantity = document.createElement('strong'); quantity.textContent = item.qty.toLocaleString() + ' ชิ้น';
+                        const minimum = document.createElement('span'); minimum.className = 'badge badge-warning badge-outline'; minimum.textContent = 'ขั้นต่ำ ' + item.min_qty.toLocaleString();
+                        row.append(icon, details, quantity, minimum); lowList.append(row);
+                    });
+                }
+            }
             const updatedAt = document.getElementById('stockLiveUpdated');
             if (updatedAt) updatedAt.textContent = 'อัปเดต ' + new Date().toLocaleTimeString();
         }
