@@ -1,6 +1,6 @@
 <?php if (!defined('APP_BOOTSTRAPPED')) { http_response_code(404); exit; } ?>
 <?php if ($manager): ?>
-            <section id="stock-requests" class="panel card bg-base-100 shadow-sm" data-pending-count="<?= count($stockRequests) ?>">
+            <section id="stock-requests" class="panel card bg-base-100 shadow-sm" data-pending-count="<?= count($stockRequests) ?>" data-pending-ids="<?= h(implode(',', array_map(static fn(array $request): int => (int) $request['id'], $stockRequests))) ?>">
                 <div class="panel-title">
                     <div>
                         <h2>คำขอทำรายการสต๊อก</h2>
