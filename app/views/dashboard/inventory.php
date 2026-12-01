@@ -5,6 +5,7 @@
                         <div>
                             <h2>รายการสินค้า Stud Bolt ตาม Excel</h2>
                             <p>ตารางเดียวกับไฟล์ Master Awarded items · ยอดคงเหลือและจุดเตือนมาจากสต๊อกในระบบ ไม่ใช่จำนวน PO</p>
+                            <small id="stockLiveUpdated" class="muted" aria-live="polite">กำลังเชื่อมข้อมูลสต๊อกล่าสุด...</small>
                         </div>
                         <?php if ($manager): ?>
                             <div class="inventory-header-actions">
