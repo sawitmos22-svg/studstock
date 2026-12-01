@@ -15,24 +15,30 @@
         document.getElementById('refreshStockRequestsBtn').addEventListener('click', () => location.reload());
 
         const stockRequestPanel = document.getElementById('stock-requests');
-        let pendingStockRequestCount = Number(stockRequestPanel.dataset.pendingCount);
-        window.setInterval(async () => {
-            const message = document.getElementById('stockRequestMsg');
+        const initialPendingIds = (stockRequestPanel.dataset.pendingIds || '').split(',').filter(Boolean).sort();
+        let requestPollBusy = false;
+        const refreshPendingRequests = async () => {
+            if (requestPollBusy || document.hidden) return;
+            requestPollBusy = true;
             try {
-                const result = await requestAccountApi({ action: 'pending_stock_request_count' });
-                if (result.count === pendingStockRequestCount) return;
-
-                pendingStockRequestCount = result.count;
-                document.getElementById('pendingStockRequestCount').textContent = result.count.toLocaleString();
-                document.getElementById('stockRequestSummary').textContent =
-                    `มี ${result.count.toLocaleString()} รายการรอการยืนยัน · อนุมัติแล้วระบบจึงเปลี่ยนยอดคงเหลือ`;
-                message.textContent = result.count > Number(stockRequestPanel.dataset.pendingCount)
-                    ? 'มีคำขอทำรายการสต๊อกใหม่ กรุณารีเฟรชเพื่อดูรายละเอียดและยืนยัน'
-                    : 'รายการคำขอเปลี่ยนแปลง กรุณารีเฟรชเพื่อดูข้อมูลล่าสุด';
+                const result = await requestAccountApi({ action: 'inventory_snapshot' });
+                const freshIds = (result.requests || []).map((request) => String(request.id)).sort();
+                if (freshIds.length !== initialPendingIds.length ||
+                    freshIds.some((id, index) => id !== initialPendingIds[index])) {
+                    document.getElementById('stockRequestMsg').textContent = 'พบคำขอสต๊อกล่าสุด กำลังโหลดรายการ...';
+                    location.reload();
+                }
             } catch (error) {
-                message.textContent = 'ตรวจสอบคำขอใหม่ไม่สำเร็จ: ' + error.message;
+                // Retry on the next interval if the connection is temporarily unavailable.
+            } finally {
+                requestPollBusy = false;
             }
-        }, 30000);
+        };
+        window.setInterval(refreshPendingRequests, 5000);
+        window.addEventListener('focus', refreshPendingRequests);
+        document.addEventListener('visibilitychange', () => {
+            if (!document.hidden) refreshPendingRequests();
+        });
 
         document.querySelectorAll('.review-stock-request-btn').forEach((button) => {
             button.addEventListener('click', async () => {
