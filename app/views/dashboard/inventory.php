@@ -134,10 +134,10 @@
                             <h2>แจ้งเตือนสินค้าใกล้หมด</h2>
                             <p>แจ้งจากสินค้าชุดเดียวกับตารางและค้นหา · ต้องกำหนดจุดเตือนมากกว่า 0</p>
                         </div>
-                        <span class="badge badge-warning badge-outline"><?= count($low) ?> รายการ</span>
+                        <span id="lowStockCount" class="badge badge-warning badge-outline"><?= count($low) ?> รายการ</span>
                     </div>
 
-                    <div class="low-list">
+                    <div id="lowStockList" class="low-list">
                         <?php if (!$low): ?>
                             <p class="muted">ไม่มีสินค้าใกล้หมดในขณะนี้</p>
                         <?php else: ?>
