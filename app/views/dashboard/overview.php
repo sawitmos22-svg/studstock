@@ -13,19 +13,19 @@
                     <div class="stat card bg-base-100 shadow-sm">
                         <div class="stat-icon blue">▦</div>
                         <span>SKU ทั้งหมด</span>
-                        <strong><?= number_format($totals['skus']) ?></strong>
+                        <strong><span data-live-stat="skus"><?= number_format($totals['skus']) ?></span></strong>
                         <small>รหัสสินค้า</small>
                     </div>
                     <div class="stat card bg-base-100 shadow-sm">
                         <div class="stat-icon cyan">▤</div>
                         <span>จำนวนคงเหลือรวม</span>
-                        <strong><?= number_format($totals['pieces']) ?></strong>
+                        <strong><span data-live-stat="pieces"><?= number_format($totals['pieces']) ?></span></strong>
                         <small>ชิ้น · รวมจาก SKU ในตาราง</small>
                     </div>
                     <div class="stat card bg-base-100 shadow-sm">
                         <div class="stat-icon orange">⚠</div>
                         <span>สินค้าใกล้หมด</span>
-                        <strong><?= number_format($totals['low_count']) ?></strong>
+                        <strong><span data-live-stat="low"><?= number_format($totals['low_count']) ?></span></strong>
                         <small>SKU ถึงจุดขั้นต่ำ</small>
                     </div>
                     <div class="stat card bg-base-100 shadow-sm">
