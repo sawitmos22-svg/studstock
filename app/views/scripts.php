@@ -448,16 +448,6 @@ foreach ($completeCatalog as $entry) {
                 $('txnForm').scrollIntoView({ behavior: 'smooth', block: 'center' });
             });
         });
-        document.querySelectorAll('.inventory-excel-toggle').forEach((button) => {
-            button.addEventListener('click', () => {
-                const detailsRow = document.getElementById(button.getAttribute('aria-controls'));
-                if (!detailsRow) return;
-                const isExpanded = button.getAttribute('aria-expanded') === 'true';
-                button.setAttribute('aria-expanded', String(!isExpanded));
-                detailsRow.hidden = isExpanded;
-                button.textContent = isExpanded ? 'ดูข้อมูล Excel' : 'ซ่อนข้อมูล Excel';
-            });
-        });
         renderResults();
         syncInventoryRows($('inventorySearch')?.value || '');
 
@@ -1081,5 +1071,31 @@ foreach ($completeCatalog as $entry) {
         <?php endif; ?>
     </script>
     <?php if ($manager) require __DIR__ . '/log_scripts.php'; ?>
+    <script nonce="<?= h(APP_CSP_NONCE) ?>">
+        document.addEventListener('click', (event) => {
+            const target = event.target;
+            if (!(target instanceof Element)) return;
+            const button = target.closest('.inventory-excel-toggle');
+            if (!button) return;
+
+            const detailsRow = document.getElementById(button.getAttribute('aria-controls') || '');
+            if (!detailsRow) return;
+
+            event.stopPropagation();
+            const isExpanded = button.getAttribute('aria-expanded') === 'true';
+            button.setAttribute('aria-expanded', String(!isExpanded));
+            detailsRow.hidden = isExpanded;
+            button.textContent = isExpanded ? 'รายละเอียด' : 'ซ่อนรายละเอียด';
+            if (!isExpanded) {
+                requestAnimationFrame(() => {
+                    detailsRow.scrollIntoView({
+                        behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+                        block: 'nearest',
+                        inline: 'nearest'
+                    });
+                });
+            }
+        });
+    </script>
 </body>
 </html>
