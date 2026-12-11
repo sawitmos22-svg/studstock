@@ -3022,10 +3022,28 @@ body {
 
 #stockTable.stock-products-table .inventory-excel-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    grid-template-columns: repeat(6, minmax(0, 1fr));
     gap: 8px 12px;
     margin: 0;
     white-space: normal;
+}
+
+@media (max-width: 1100px) {
+    #stockTable.stock-products-table .inventory-excel-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 640px) {
+    #stockTable.stock-products-table .inventory-excel-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 420px) {
+    #stockTable.stock-products-table .inventory-excel-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
 }
 
 .inventory-excel-grid > div {

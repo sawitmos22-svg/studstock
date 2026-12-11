@@ -539,6 +539,58 @@ function validatedImportProducts(array $rows): array
 }
 
 try {
+    if (($data['action'] ?? '') === 'delete_all_products') {
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            respond(['error' => 'คำสั่งนี้ต้องใช้ POST'], 405);
+        }
+        if ($u['role'] !== 'manager') {
+            respond(['error' => 'เฉพาะผู้จัดการเท่านั้นที่ลบรายการสินค้าได้'], 403);
+        }
+        $csrfToken = $data['csrf_token'] ?? '';
+        if (!is_string($csrfToken) || !isset($_SESSION['csrf_token'])
+            || !hash_equals($_SESSION['csrf_token'], $csrfToken)) {
+            respond(['error' => 'คำขอหมดอายุหรือไม่ถูกต้อง กรุณารีเฟรชหน้าแล้วลองใหม่'], 403);
+        }
+        if (($data['confirmation_text'] ?? '') !== 'ลบทั้งหมด') {
+            respond(['error' => 'กรุณาพิมพ์คำยืนยันให้ถูกต้อง'], 422);
+        }
+
+        $pdo = db();
+        $pdo->beginTransaction();
+        $deleteTransactions = $pdo->prepare('DELETE FROM transactions');
+        $deleteTransactions->execute();
+        $transactionsDeleted = $deleteTransactions->rowCount();
+
+        $deleteRequests = $pdo->prepare('DELETE FROM stock_requests');
+        $deleteRequests->execute();
+        $requestsDeleted = $deleteRequests->rowCount();
+
+        $deleteProducts = $pdo->prepare('DELETE FROM products');
+        $deleteProducts->execute();
+        $productsDeleted = $deleteProducts->rowCount();
+
+        $log = $pdo->prepare(
+            "INSERT INTO activity_logs (user_id, username, full_name, event_type, details)
+             VALUES (?, ?, ?, 'PRODUCTS_DELETE_ALL', ?)"
+        );
+        $log->execute([
+            $u['id'],
+            $u['username'],
+            $u['full_name'],
+            'ลบสินค้า ' . number_format($productsDeleted)
+                . ' รายการ, transactions ' . number_format($transactionsDeleted)
+                . ' รายการ, stock requests ' . number_format($requestsDeleted) . ' รายการ',
+        ]);
+
+        $pdo->commit();
+        respond([
+            'ok' => true,
+            'products_deleted' => $productsDeleted,
+            'transactions_deleted' => $transactionsDeleted,
+            'requests_deleted' => $requestsDeleted,
+        ]);
+    }
+
     if (($data['action'] ?? '') === 'clear_all_stock') {
         if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
             respond(['error' => 'คำสั่งนี้ต้องใช้ POST'], 405);

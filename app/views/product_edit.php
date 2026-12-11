@@ -184,8 +184,96 @@
                     <a class="btn btn-ghost" href="index.php?page=product_edit">ล้าง</a>
                 <?php endif; ?>
             </form>
+            <?php if ($manager): ?>
+                <button class="btn btn-danger btn-sm" id="deleteAllProductsBtn" type="button" aria-haspopup="dialog">
+                    ลบรายการทั้งหมด
+                </button>
+            <?php endif; ?>
             <span class="product-editor-page-count">หน้า <?= number_format($productPage) ?> / <?= number_format($productPages) ?></span>
         </div>
+
+        <?php if ($manager): ?>
+            <dialog id="deleteAllProductsDialog" class="modal">
+                <div class="modal-box">
+                    <div class="panel-title">
+                        <div>
+                            <h2>ลบข้อมูลสินค้าทั้งหมดถาวร?</h2>
+                            <p>การดำเนินการนี้ไม่สามารถกู้คืนจากระบบได้</p>
+                        </div>
+                        <button class="btn btn-ghost btn-sm" id="closeDeleteAllProductsDialog" type="button" aria-label="ปิดหน้าต่าง">✕</button>
+                    </div>
+                    <div class="stock-clear-warning">
+                        <strong>ข้อมูลที่จะถูกลบถาวร</strong>
+                        <p>สินค้าทั้งหมด รวมถึงยอดคงเหลือ ประวัติรับเข้า-เบิกออก (transactions) และคำขออนุมัติ (stock requests)</p>
+                        <p>บัญชีผู้ใช้และ Activity Logs จะยังคงอยู่ ระบบจะบันทึกเหตุการณ์การลบนี้ไว้ใน Activity Logs</p>
+                    </div>
+                    <label class="stock-clear-confirm">
+                        <input id="confirmDeleteAllProducts" type="checkbox">
+                        <span>ฉันเข้าใจว่าข้อมูลสินค้าและประวัติที่เกี่ยวข้องจะถูกลบถาวร</span>
+                    </label>
+                    <label for="deleteAllProductsPhrase">พิมพ์ “ลบทั้งหมด” เพื่อยืนยัน</label>
+                    <input class="input input-bordered" id="deleteAllProductsPhrase" type="text" autocomplete="off">
+                    <button class="btn btn-danger full" id="confirmDeleteAllProductsBtn" type="button" disabled>
+                        ยืนยันลบรายการทั้งหมด
+                    </button>
+                    <div id="deleteAllProductsMsg" role="status" aria-live="polite"></div>
+                </div>
+            </dialog>
+            <script nonce="<?= h(APP_CSP_NONCE) ?>">
+                (() => {
+                    const button = document.getElementById('deleteAllProductsBtn');
+                    const dialog = document.getElementById('deleteAllProductsDialog');
+                    const closeButton = document.getElementById('closeDeleteAllProductsDialog');
+                    const confirmation = document.getElementById('confirmDeleteAllProducts');
+                    const confirmationPhrase = document.getElementById('deleteAllProductsPhrase');
+                    const confirmButton = document.getElementById('confirmDeleteAllProductsBtn');
+                    const message = document.getElementById('deleteAllProductsMsg');
+                    const csrfToken = <?= json_encode($csrfToken, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>;
+
+                    button.addEventListener('click', () => dialog.showModal());
+                    closeButton.addEventListener('click', () => dialog.close());
+                    const updateConfirmButton = () => {
+                        confirmButton.disabled = !confirmation.checked || confirmationPhrase.value.trim() !== 'ลบทั้งหมด';
+                    };
+                    confirmation.addEventListener('change', updateConfirmButton);
+                    confirmationPhrase.addEventListener('input', updateConfirmButton);
+                    dialog.addEventListener('close', () => {
+                        confirmation.checked = false;
+                        confirmationPhrase.value = '';
+                        confirmButton.disabled = true;
+                        message.textContent = '';
+                        button.disabled = false;
+                    });
+                    confirmButton.addEventListener('click', async () => {
+                        if (!confirmation.checked || confirmationPhrase.value.trim() !== 'ลบทั้งหมด') return;
+
+                        confirmButton.disabled = true;
+                        button.disabled = true;
+                        message.textContent = 'กำลังลบข้อมูลสินค้าและประวัติที่เกี่ยวข้อง...';
+                        try {
+                            const response = await fetch('api.php', {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({
+                                    action: 'delete_all_products',
+                                    csrf_token: csrfToken,
+                                    confirmation_text: confirmationPhrase.value.trim()
+                                })
+                            });
+                            const result = await response.json();
+                            if (!response.ok) throw new Error(result.error || 'ลบรายการสินค้าไม่สำเร็จ');
+
+                            message.textContent = `ลบสินค้า ${result.products_deleted.toLocaleString('en-US')} รายการ, ประวัติ ${result.transactions_deleted.toLocaleString('en-US')} รายการ และคำขอ ${result.requests_deleted.toLocaleString('en-US')} รายการแล้ว`;
+                            setTimeout(() => window.location.reload(), 1500);
+                        } catch (error) {
+                            message.textContent = error.message;
+                            button.disabled = false;
+                            updateConfirmButton();
+                        }
+                    });
+                })();
+            </script>
+        <?php endif; ?>
 
         <div class="table-wrap product-editor-table-wrap">
             <table class="table table-zebra product-editor-table">

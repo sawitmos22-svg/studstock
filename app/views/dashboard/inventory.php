@@ -1,6 +1,14 @@
 <?php if (!defined('APP_BOOTSTRAPPED')) { http_response_code(404); exit; } ?>
 <?php if ($canViewStock): ?>
-    <?php $hiddenExcelDetailFields = ['no', 'no.', 'washer type / spec', 'washer qty', 'short description', 'ordered lot', 'ordered lot 1', 'ordered lot 2']; ?>
+    <?php
+    $hiddenExcelDetailFields = ['no', 'no.', 'washer type / spec', 'washer qty', 'short description', 'ordered lot', 'ordered lot 1', 'ordered lot 2'];
+    $preferredExcelDetailFields = [
+        'jde', 'part number', 'size', 'stud material', 'coating', 'thread',
+        'nut qty', 'nut material', 'diameter (in)', 'length (in)',
+        'diameter (mm)', 'length (mm)', 'nut type', 'uom', 'unit of measure',
+        'internal sku', 'review notes', 'source row', 'original description',
+    ];
+    ?>
                 <section id="inventory" class="panel card bg-base-100 shadow-sm border border-slate-200 rounded-2xl shadow-lg">
                     <div class="panel-title grid gap-4 border-b border-slate-200 pb-4">
                         <div>
@@ -154,17 +162,31 @@
                                     <tr class="inventory-excel-details-row" id="<?= h($detailsRowId) ?>" hidden>
                                         <td colspan="<?= $inventoryColumnCount ?>">
                                             <dl class="inventory-excel-grid">
-                                                <?php foreach ($awardedHeaders as $index => $header): ?>
-                                                    <?php
-                                                    $headerLabel = trim((string) $header);
-                                                    $normalizedHeader = strtolower(preg_replace('/\s+/', ' ', $headerLabel) ?? '');
-                                                    if (in_array($normalizedHeader, $hiddenExcelDetailFields, true)) {
+                                                <?php
+                                                $excelDetailColumns = [];
+                                                foreach ($awardedHeaders as $index => $header) {
+                                                    $normalizedHeader = strtolower(preg_replace('/\s+/', ' ', trim((string) $header)) ?? '');
+                                                    if ($normalizedHeader === '' || in_array($normalizedHeader, $hiddenExcelDetailFields, true)) {
                                                         continue;
                                                     }
+                                                    $excelDetailColumns[$normalizedHeader] = ['index' => $index, 'header' => (string) $header];
+                                                }
+                                                $orderedExcelDetailColumns = [];
+                                                foreach ($preferredExcelDetailFields as $field) {
+                                                    if (isset($excelDetailColumns[$field])) {
+                                                        $orderedExcelDetailColumns[$field] = $excelDetailColumns[$field];
+                                                        unset($excelDetailColumns[$field]);
+                                                    }
+                                                }
+                                                $orderedExcelDetailColumns = array_merge($orderedExcelDetailColumns, $excelDetailColumns);
+                                                foreach ($orderedExcelDetailColumns as $column):
+                                                    $index = $column['index'];
+                                                    $header = $column['header'];
+                                                    $headerLabel = trim($header);
                                                     $value = (string) ($item[$index] ?? '');
                                                     ?>
                                                     <div>
-                                                        <dt><?= h($headerLabel !== '' ? $headerLabel : 'คอลัมน์ ' . ($index + 1)) ?></dt>
+                                                        <dt><?= h($headerLabel === 'Unit of Measure' ? 'UOM' : $headerLabel) ?></dt>
                                                         <dd><?= $value !== '' ? nl2br(h($value)) : '<span class="muted">-</span>' ?></dd>
                                                     </div>
                                                 <?php endforeach; ?>
