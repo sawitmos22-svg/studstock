@@ -5,6 +5,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <title>StudBolt Stock</title>
+    <link rel="icon" type="image/png" href="<?= h(APP_PUBLIC_BASE) ?>assets/studbolt-logo.png">
     <link rel="stylesheet" href="<?= h(APP_PUBLIC_BASE) ?>assets/framework.css?v=<?= (int) filemtime(__DIR__ . '/../../public/assets/framework.css') ?>">
     <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js" integrity="sha384-b5Ya4Bq3qCyz39m2ISh+4DxjAIljdeFwK/BsXLuj9gugaNwAcj/ia15fxNZL9Nlx" crossorigin="anonymous" defer></script>
     <?php if ($canViewStock): ?>
@@ -15,7 +16,7 @@
 <body>
     <header class="navbar topbar">
         <div class="brand">
-            <div class="brand-mark small">⚙</div>
+            <img class="topbar-brand-logo" src="<?= h(APP_PUBLIC_BASE) ?>assets/studbolt-logo.png" alt="">
             <div>
                 <b>Stud Bolt <span class="brand-full">Stock Management System</span><span class="brand-short">Stock</span></b>
                 <small>ระบบคลังสินค้า Stud Bolt&nbsp;&nbsp; | &nbsp;&nbsp;ควบคุมสต๊อก เบิกจ่าย ตรวจสอบได้</small>
@@ -56,6 +57,10 @@
             <?php if ($canViewStock): ?>
                 <li><a data-smooth-menu href="index.php#inventory">▤ &nbsp;สต๊อกสินค้า</a></li>
             <?php endif; ?>
+            <?php if ($manager): ?>
+                <li><a class="<?= $page === 'product_edit' ? 'active' : '' ?>" href="index.php?page=product_edit">✎ &nbsp;แก้ไขรายการสินค้า</a></li>
+                <li><a class="<?= $page === 'qr_settings' ? 'active' : '' ?>" href="index.php?page=qr_settings">▦ &nbsp;ตั้งค่าฉลาก QR</a></li>
+            <?php endif; ?>
                 <li><a data-smooth-menu href="index.php#issue">▣ &nbsp;รับเข้า / เบิกออก</a></li>
                 <li><a data-smooth-menu href="index.php#history">◷ &nbsp;ประวัติการทำรายการ</a></li>
             <?php if ($manager): ?>
@@ -75,4 +80,4 @@
             <div class="sidebar-bottom"><span class="dot"></span> ฐานข้อมูลคลังสินค้าออนไลน์</div>
         </aside>
 
-        <main class="content <?= $page === 'accounts' ? 'accounts-page' : '' ?>">
+        <main class="content <?= $page === 'accounts' ? 'accounts-page' : ($page === 'product_edit' ? 'product-edit-page' : ($page === 'qr_settings' ? 'qr-settings-page' : '')) ?>">

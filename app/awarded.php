@@ -3,13 +3,18 @@
 function awardedHeaderKey(string $header): string
 {
     $header = strtolower(trim($header));
+    $header = str_replace('/', '', $header);
     return preg_replace('/\s+/u', '', $header) ?? $header;
 }
 
 function awardedCatalogSku(string $partNumber, string $jde): string
 {
-    $partNumber = trim($partNumber);
-    $jde = trim($jde);
+    $normalizeIdentifier = static function (string $value): string {
+        $value = trim($value);
+        return preg_replace('/^(\d+)\.0+$/', '$1', $value) ?? $value;
+    };
+    $partNumber = $normalizeIdentifier($partNumber);
+    $jde = $normalizeIdentifier($jde);
     if ($partNumber !== '' && strcasecmp($partNumber, 'SEE ITEM NOTE') !== 0) {
         return $partNumber;
     }
@@ -39,15 +44,77 @@ function awardedInchValue(string $value): ?float
 
 function awardedParseSize(string $size): array
 {
-    if (!preg_match('/DIA\s*(.+?)\s*IN\s*X\s*(.+?)\s*IN/i', $size, $match)) {
+    $normalized = preg_replace('/DIA|IN(?:CHES?)?|LG|["″]/iu', '', trim($size)) ?? trim($size);
+    $dimensions = preg_split('/\s*[x×]\s*/iu', $normalized);
+    if (!is_array($dimensions) || count($dimensions) !== 2) {
         return [null, null];
     }
-    $diameterIn = awardedInchValue($match[1]);
-    $lengthIn = awardedInchValue($match[2]);
+    $diameterIn = awardedInchValue(trim($dimensions[0]));
+    $lengthIn = awardedInchValue(trim($dimensions[1]));
     if ($diameterIn === null || $lengthIn === null || $diameterIn < 0 || $lengthIn <= 0) {
         return [null, null];
     }
-    return [round($diameterIn * 25.4, 2), round($lengthIn * 25.4, 2)];
+    return [round($diameterIn * 25.4, 4), round($lengthIn * 25.4, 4)];
+}
+
+function awardedDisplaySize(string $size): string
+{
+    $normalized = preg_replace('/^\s*DIA\s*/iu', '', trim($size)) ?? trim($size);
+    $normalized = preg_replace('/IN(?:CHES?)?|LG|["″]/iu', '', $normalized) ?? $normalized;
+    $dimensions = preg_split('/\s*[x×]\s*/iu', trim($normalized));
+    if (!is_array($dimensions) || count($dimensions) !== 2) {
+        return trim($size);
+    }
+
+    return trim($dimensions[0]) . '" × ' . trim($dimensions[1]) . '"';
+}
+
+function awardedNutMaterial(array $cells, array $indexes): string
+{
+    $material = awardedCellAt($cells, $indexes, 'nutmaterial');
+    if ($material !== '') {
+        return $material;
+    }
+
+    $description = awardedCellAt($cells, $indexes, 'originaldescription');
+    if ($description === '') {
+        $description = awardedCellAt($cells, $indexes, 'awardedlineitemname');
+    }
+    if (preg_match('/\bA194\s*(?:GR\.?\s*)?([A-Z0-9]+)/i', $description, $match)) {
+        return 'ASTM A194 ' . strtoupper($match[1]);
+    }
+
+    return '';
+}
+
+function awardedShortDescription(array $cells, array $indexes): string
+{
+    $shortDescription = awardedCellAt($cells, $indexes, 'shortdescription');
+    if ($shortDescription !== '') {
+        return $shortDescription;
+    }
+
+    $size = awardedDisplaySize(awardedCellAt($cells, $indexes, 'size'));
+    $studMaterial = awardedCellAt($cells, $indexes, 'studmaterial');
+    $coating = awardedCellAt($cells, $indexes, 'coating');
+    $thread = awardedCellAt($cells, $indexes, 'thread');
+    $nutQty = awardedCellAt($cells, $indexes, 'nutqty');
+    $nutMaterial = awardedNutMaterial($cells, $indexes);
+    $parts = ['STUD BOLT ' . $size, $studMaterial, $coating, $thread];
+    if ($nutQty !== '') {
+        $parts[] = $nutQty . ' Nuts';
+    }
+    if ($nutMaterial !== '') {
+        $parts[] = $nutMaterial;
+    }
+
+    $washerQty = awardedCellAt($cells, $indexes, 'washerqty');
+    $washerSpec = awardedCellAt($cells, $indexes, 'washertypespec');
+    if ($washerSpec !== '') {
+        $parts[] = trim($washerQty . ' ' . $washerSpec);
+    }
+
+    return implode(' | ', array_values(array_filter($parts, static fn(string $part): bool => trim($part) !== '')));
 }
 
 function awardedClip(string $value, int $max): string
@@ -61,6 +128,7 @@ function awardedClip(string $value, int $max): string
 function awardedCells(array $row, int $width = 22): array
 {
     $cells = $row['cells'] ?? $row;
+    $width = max($width, count($cells));
     $padded = array_fill(0, $width, '');
     foreach ($cells as $index => $value) {
         if (!is_int($index) && !ctype_digit((string) $index)) {
@@ -77,7 +145,7 @@ function awardedCells(array $row, int $width = 22): array
 function awardedIsMasterHeader(array $cells): bool
 {
     $keys = array_map('awardedHeaderKey', $cells);
-    return ($keys[0] ?? '') === 'no.'
+    return in_array('no.', $keys, true)
         && in_array('partnumber', $keys, true)
         && in_array('size', $keys, true)
         && in_array('studmaterial', $keys, true);
@@ -113,7 +181,7 @@ function awardedToProductImportRows(array $rows): array
     $indexes = awardedHeaderIndexes($header);
     $converted = [[
         'line' => 1,
-        'cells' => ['sku', 'size_mm', 'diameter_mm', 'length_mm', 'grade', 'standard_name', 'description', 'qty', 'min_qty', 'location_code'],
+        'cells' => ['sku', 'size_mm', 'diameter_mm', 'length_mm', 'grade', 'standard_name', 'description', 'qty', 'min_qty', 'location_code', 'jde', 'short_description', 'coating', 'shelf_location'],
     ]];
 
     foreach (array_slice($rows, 1) as $row) {
@@ -125,38 +193,55 @@ function awardedToProductImportRows(array $rows): array
         $partNumber = awardedCellAt($cells, $indexes, 'partnumber');
         $jde = awardedCellAt($cells, $indexes, 'jde');
         $sku = awardedCatalogSku($partNumber, $jde);
+        $jde = preg_replace('/^(\d+)\.0+$/', '$1', trim($jde)) ?? trim($jde);
         if ($sku === '') {
             continue;
         }
 
         $size = awardedCellAt($cells, $indexes, 'size');
-        [$diameterMm, $lengthMm] = awardedParseSize($size);
-        $grade = awardedCellAt($cells, $indexes, 'studmaterial');
-        if ($grade === '') {
-            $grade = awardedCellAt($cells, $indexes, 'coating');
+        [$parsedDiameterMm, $parsedLengthMm] = awardedParseSize($size);
+        $diameterMm = awardedCellAt($cells, $indexes, 'diameter(mm)');
+        $lengthMm = awardedCellAt($cells, $indexes, 'length(mm)');
+        if ($diameterMm === '') {
+            $diameterMm = $parsedDiameterMm === null ? '' : (string) $parsedDiameterMm;
         }
+        if ($lengthMm === '') {
+            $lengthMm = $parsedLengthMm === null ? '' : (string) $parsedLengthMm;
+        }
+        $grade = awardedCellAt($cells, $indexes, 'studmaterial');
         if ($grade === '') {
             $grade = 'UNSPECIFIED';
         }
 
-        $name = awardedCellAt($cells, $indexes, 'awardedlineitemname');
-        $description = $jde !== '' && strcasecmp($sku, $jde) !== 0
-            ? 'JDE ' . $jde . ' · ' . $name
-            : $name;
+        $name = awardedCellAt($cells, $indexes, 'originaldescription');
+        if ($name === '') {
+            $name = awardedCellAt($cells, $indexes, 'awardedlineitemname');
+        }
+        $description = $name;
+        $shortDescription = awardedShortDescription($cells, $indexes);
+        $coating = awardedCellAt($cells, $indexes, 'coating');
+        $shelfLocation = awardedCellAt($cells, $indexes, 'shelflocation');
+        if ($shelfLocation === '') {
+            $shelfLocation = awardedCellAt($cells, $indexes, 'location');
+        }
 
         $converted[] = [
             'line' => (int) ($row['line'] ?? count($converted) + 1),
             'cells' => [
                 $sku,
                 $size !== '' ? awardedClip($size, 30) : $sku,
-                $diameterMm === null ? '' : (string) $diameterMm,
-                $lengthMm === null ? '' : (string) $lengthMm,
+                $diameterMm,
+                $lengthMm,
                 awardedClip($grade, 80),
                 awardedClip(awardedCellAt($cells, $indexes, 'thread'), 80),
                 awardedClip($description, 500),
                 '0',
                 '0',
                 awardedClip(awardedCellAt($cells, $indexes, 'lotname'), 80),
+                awardedClip($jde, 80),
+                awardedClip($shortDescription, 500),
+                awardedClip($coating, 120),
+                awardedClip($shelfLocation, 80),
             ],
         ];
     }
@@ -209,7 +294,35 @@ function loadAwardedItems(): array
 
     try {
         $headers = fgetcsv($file, null, ',', '"', '');
-        if ($headers === false || count($headers) !== 22 || $headers[0] !== 'No.') {
+        if ($headers === false) {
+            throw new RuntimeException('รูปแบบรายการ Excel Awarded items ไม่ถูกต้อง');
+        }
+
+        if (awardedIsMasterHeader($headers)) {
+            $width = count($headers);
+            $numberIndex = array_search('No.', $headers, true);
+            $items = [];
+            while (($row = fgetcsv($file, null, ',', '"', '')) !== false) {
+                if ($row === [null]) {
+                    continue;
+                }
+                if (count($row) > $width) {
+                    throw new RuntimeException('พบแถวข้อมูล Item Master ที่มีคอลัมน์เกินหัวตาราง');
+                }
+                $row = array_pad($row, $width, '');
+                if (count(array_filter($row, static fn($value): bool => trim((string) $value) !== '')) === 0) {
+                    continue;
+                }
+                if (trim((string) ($row[$numberIndex] ?? '')) === '') {
+                    throw new RuntimeException('พบแถวข้อมูล Item Master ที่ไม่มีหมายเลขรายการ');
+                }
+                $items[] = array_map(static fn($value): string => (string) ($value ?? ''), $row);
+            }
+
+            return [$headers, $items];
+        }
+
+        if (count($headers) !== 22 || $headers[0] !== 'No.') {
             throw new RuntimeException('รูปแบบรายการ Excel Awarded items ไม่ถูกต้อง');
         }
 

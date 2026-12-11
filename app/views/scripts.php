@@ -1,22 +1,60 @@
 <?php if (!defined('APP_BOOTSTRAPPED')) { http_response_code(404); exit; } ?>
+<?php
+$transactionProductDetails = [];
+foreach ($completeCatalog as $entry) {
+    if ($entry['product'] === null) {
+        continue;
+    }
+
+    $productId = (int) $entry['product']['id'];
+    if (isset($transactionProductDetails[$productId])) {
+        continue;
+    }
+
+    $transactionProductDetails[$productId] = [
+        'display_size' => $entry['display_size'],
+        'diameter_mm' => $entry['diameter_mm'],
+        'length_mm' => $entry['length_mm'],
+        'material_line' => $entry['material_line'],
+        'coating_label' => $entry['coating_label'],
+        'coating_class' => $entry['coating_class'],
+        'thread' => $entry['thread'],
+        'nut_display' => $entry['nut_display'],
+        'washer_display' => $entry['washer_display'],
+        'part_number' => $entry['part_number'],
+        'jde' => $entry['jde'],
+        'short_description' => $entry['short_description'],
+        'shelf_location' => $entry['shelf_location'],
+        'unit_label' => $entry['unit_label'],
+    ];
+}
+?>
     <script nonce="<?= h(APP_CSP_NONCE) ?>">
         const products = <?= json_encode(
-            array_map(function ($p) {
+            array_map(function ($p) use ($transactionProductDetails) {
                 return [
                     'id' => (int) $p['id'],
                     'sku' => $p['sku'],
+                    'jde' => $p['jde'] ?? '',
                     'size_mm' => $p['size_mm'],
+                    'diameter_mm' => $p['diameter_mm'] === null ? null : (float) $p['diameter_mm'],
                     'length_mm' => (float) $p['length_mm'],
                     'grade' => $p['grade'],
                     'standard_name' => $p['standard_name'],
                     'description' => $p['description'],
+                    'short_description' => $p['short_description'] ?? '',
+                    'coating' => $p['coating'] ?? '',
                     'qty' => (int) $p['qty'],
                     'min_qty' => (int) $p['min_qty'],
-                    'location_code' => $p['location_code'],
+                    'location_code' => $p['location_code'] ?? '',
+                    'shelf_location' => $p['shelf_location'] ?? '',
+                    'active' => (int) $p['active'],
+                    'catalog' => $transactionProductDetails[(int) $p['id']] ?? [],
                 ];
             }, $products),
             JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP
         ) ?>;
+        const qrLabelSettings = <?= json_encode($qrLabelSettings, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>;
         let selected = null;
         let cameraStream = null;
         let scanFrame = null;
@@ -187,19 +225,19 @@
                         strong.textContent = fresh.qty.toLocaleString('en-US');
                         quantity.replaceChildren(strong);
                     }
-                    const status = row.lastElementChild;
+                    const status = row.querySelector('[data-stock-status]');
                     if (status) {
                         const badge = document.createElement('span');
                         badge.className = fresh.qty <= 0
                             ? 'badge badge-error'
                             : (fresh.min_qty > 0 && fresh.qty <= fresh.min_qty
                                 ? 'badge badge-warning'
-                                : (fresh.min_qty === 0 ? 'badge badge-outline' : 'badge badge-success'));
+                                : 'badge badge-success');
                         badge.textContent = fresh.qty <= 0
                             ? 'หมดสต๊อก'
                             : (fresh.min_qty > 0 && fresh.qty <= fresh.min_qty
                                 ? 'ใกล้หมด'
-                                : (fresh.min_qty === 0 ? 'ตั้งจุดเตือน' : 'ปกติ'));
+                                : 'ปกติ');
                         status.replaceChildren(badge);
                     }
                 });
@@ -207,6 +245,19 @@
             renderResults($('search')?.value || '');
             const selectedQty = $('selectedProduct')?.querySelector('.stock-number strong');
             if (selected && selectedQty) selectedQty.textContent = selected.qty.toLocaleString('en-US');
+            const selectedStatus = $('selectedProduct')?.querySelector('[data-selected-stock-status]');
+            if (selectedStatus && selected) {
+                selectedStatus.className = selected.qty <= 0
+                    ? 'badge badge-error'
+                    : (selected.min_qty > 0 && selected.qty <= selected.min_qty
+                        ? 'badge badge-warning'
+                        : 'badge badge-success');
+                selectedStatus.textContent = selected.qty <= 0
+                    ? 'หมดสต๊อก'
+                    : (selected.min_qty > 0 && selected.qty <= selected.min_qty
+                        ? 'ใกล้หมด'
+                        : 'ปกติ');
+            }
             const totalPieces = nextProducts.reduce((sum, item) => sum + item.qty, 0);
             const lowProducts = nextProducts.filter((item) => item.qty <= 0 || (item.min_qty > 0 && item.qty <= item.min_qty));
             const skuStat = document.querySelector('[data-live-stat="skus"]');
@@ -278,18 +329,27 @@
 
             const search = q.toLowerCase().trim();
             const matches = products
-                .filter((p) => (p.sku + ' ' + p.size_mm + ' ' + p.grade + ' ' + p.length_mm + ' ' + p.standard_name + ' ' + p.description).toLowerCase().includes(search))
+                .filter((p) => (p.sku + ' ' + p.jde + ' ' + p.size_mm + ' ' + p.grade + ' ' + p.length_mm + ' ' + p.standard_name + ' ' + p.short_description + ' ' + p.coating + ' ' + p.description).toLowerCase().includes(search))
                 .slice(0, 12);
 
-            box.innerHTML = matches.map((p) => `
-                <button type="button" class="result-item" data-id="${p.id}">
-                    <span>
-                        <b>${esc(p.sku)}</b>
-                        <small>${esc(p.size_mm)} · ${esc(p.grade)}</small>
-                    </span>
-                    <strong class="${p.qty <= 0 || (p.min_qty > 0 && p.qty <= p.min_qty) ? 'qty-low' : ''}">${p.qty.toLocaleString('en-US')} ชิ้น</strong>
-                </button>
-            `).join('') || '<p class="muted">ไม่พบสินค้า</p>';
+            box.innerHTML = matches.map((p) => {
+                const catalog = p.catalog || {};
+                const summary = [
+                    catalog.display_size || p.size_mm,
+                    catalog.material_line || p.grade,
+                    catalog.coating_label,
+                    catalog.jde || p.jde ? 'JDE ' + (catalog.jde || p.jde) : ''
+                ].filter(Boolean).map(esc).join(' · ');
+                return `
+                    <button type="button" class="result-item" data-id="${p.id}">
+                        <span>
+                            <b>${esc(p.sku)}</b>
+                            <small>${summary}</small>
+                        </span>
+                        <strong class="${p.qty <= 0 || (p.min_qty > 0 && p.qty <= p.min_qty) ? 'qty-low' : ''}">${p.qty.toLocaleString('en-US')} ชิ้น</strong>
+                    </button>
+                `;
+            }).join('') || '<p class="muted">ไม่พบสินค้า</p>';
 
             box.querySelectorAll('[data-id]').forEach((button) => {
                 button.onclick = () => choose(+button.dataset.id);
@@ -300,18 +360,60 @@
             selected = products.find((p) => p.id === id);
             if (!selected) return;
 
+            const catalog = selected.catalog || {};
+            const coatingTags = [
+                catalog.coating_label
+                    ? `<span class="coating-tag ${esc(catalog.coating_class || 'coating-other')}">${esc(catalog.coating_label)}</span>`
+                    : '',
+                catalog.thread ? `<span class="item-spec-tag">${esc(catalog.thread)}</span>` : '',
+                catalog.nut_display ? `<span class="item-spec-tag">${esc(catalog.nut_display)}</span>` : '',
+                catalog.washer_display ? `<span class="item-spec-tag">${esc(catalog.washer_display)}</span>` : ''
+            ].filter(Boolean).join('');
+            const selectedStatusClass = selected.qty <= 0
+                ? 'badge-error'
+                : (selected.min_qty > 0 && selected.qty <= selected.min_qty ? 'badge-warning' : 'badge-success');
+            const selectedStatusText = selected.qty <= 0
+                ? 'หมดสต๊อก'
+                : (selected.min_qty > 0 && selected.qty <= selected.min_qty ? 'ใกล้หมด' : 'ปกติ');
+
             $('product_id').value = id;
+            const productLocationForm = $('productLocationForm');
+            if (productLocationForm) {
+                $('locationProductId').value = String(id);
+                $('locationCode').value = selected.location_code || '';
+                $('shelfLocation').value = selected.shelf_location || '';
+                $('productActive').value = String(selected.active);
+                $('locationCode').disabled = false;
+                $('shelfLocation').disabled = false;
+                $('productActive').disabled = false;
+                $('productLocationMsg').textContent = '';
+                $('saveProductLocationBtn').disabled = false;
+            }
             $('selectedProduct').innerHTML = `
-                <div>
-                    <span class="eyebrow">SELECTED ITEM</span>
-                    <h3>${esc(selected.sku)}</h3>
-                    <p>${esc(selected.size_mm)} · ${esc(selected.grade)}${selected.standard_name ? ' · ' + esc(selected.standard_name) : ''}</p>
-                    <small>ตำแหน่ง ${esc(selected.location_code || '-')}</small>
+                <div class="selected-item-details min-w-0 flex-1">
+                    <span class="eyebrow">SELECTED ITEM · SKU ${esc(selected.sku)}</span>
+                    <div class="inventory-item-main grid gap-2">
+                        <strong class="inventory-item-size">${esc(catalog.display_size || selected.size_mm || '-')}</strong>
+                        <span class="inventory-item-material">${esc(catalog.material_line || selected.grade || '-')}</span>
+                        ${coatingTags ? `<div class="inventory-item-tags">${coatingTags}</div>` : ''}
+                        ${(catalog.short_description || selected.short_description) ? `<small class="inventory-item-short-description">${esc(catalog.short_description || selected.short_description)}</small>` : ''}
+                        <div class="inventory-item-identifiers">
+                            <div class="inventory-item-jde">
+                                <small>JDE</small>
+                                <strong>${esc(catalog.jde || selected.jde || '-')}</strong>
+                            </div>
+                            <div class="inventory-item-part-number">
+                                <small>Part Number</small>
+                                <strong>${esc(catalog.part_number || selected.sku || '-')}</strong>
+                            </div>
+                        </div>
+                        <div class="inventory-item-location">ตำแหน่งคลัง: <strong>${esc(catalog.shelf_location || selected.shelf_location || '-')}</strong></div>
+                    </div>
                 </div>
-                <div class="stock-number">
-                    <small>คงเหลือ</small>
-                    <strong>${selected.qty.toLocaleString('en-US')}</strong>
-                    <small>ชิ้น</small>
+                <div class="stock-number grid gap-1 border-l border-slate-200 pl-4">
+                    <small>คงเหลือ (${esc(catalog.unit_label || 'ชิ้น')})</small>
+                    <strong data-selected-qty>${selected.qty.toLocaleString('en-US')}</strong>
+                    <span class="badge ${selectedStatusClass}" data-selected-stock-status>${selectedStatusText}</span>
                 </div>
             `;
             $('txnMsg').textContent = '';
@@ -326,6 +428,8 @@
             renderResults(e.target.value);
             syncInventoryRows(e.target.value);
         });
+        $('openInventoryFilterBtn')?.addEventListener('click', () => $('inventoryFilterDialog').showModal());
+        $('closeInventoryFilterDialog')?.addEventListener('click', () => $('inventoryFilterDialog').close());
         $('inventorySearch')?.addEventListener('input', (e) => {
             if ($('search')) $('search').value = e.target.value;
             renderResults(e.target.value);
@@ -342,6 +446,16 @@
                 choose(productId);
                 $('scanMsg').textContent = 'เลือก ' + (selected?.sku || '') + ' จากตารางสินค้าแล้ว';
                 $('txnForm').scrollIntoView({ behavior: 'smooth', block: 'center' });
+            });
+        });
+        document.querySelectorAll('.inventory-excel-toggle').forEach((button) => {
+            button.addEventListener('click', () => {
+                const detailsRow = document.getElementById(button.getAttribute('aria-controls'));
+                if (!detailsRow) return;
+                const isExpanded = button.getAttribute('aria-expanded') === 'true';
+                button.setAttribute('aria-expanded', String(!isExpanded));
+                detailsRow.hidden = isExpanded;
+                button.textContent = isExpanded ? 'ดูข้อมูล Excel' : 'ซ่อนข้อมูล Excel';
             });
         });
         renderResults();
@@ -502,6 +616,39 @@
             $('qty').min = isAdjust ? '0' : '1';
             $('qtyLabel').textContent = isAdjust ? 'ยอดคงเหลือใหม่ (ชิ้น)' : 'จำนวน (ชิ้น)';
             if (!isAdjust && Number($('qty').value) < 1) $('qty').value = '1';
+        });
+
+        $('productLocationForm')?.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if (!selected) {
+                $('productLocationMsg').textContent = 'กรุณาเลือกสินค้าก่อน';
+                return;
+            }
+
+            const form = e.currentTarget;
+            const button = $('saveProductLocationBtn');
+            const message = $('productLocationMsg');
+            const data = Object.fromEntries(new FormData(form).entries());
+            data.action = 'update_product_location';
+            button.disabled = true;
+            message.textContent = 'กำลังบันทึก...';
+            let saved = false;
+
+            try {
+                const response = await fetch('api.php', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(data)
+                });
+                await parseApiResponse(response, 'บันทึกตำแหน่งและสถานะไม่สำเร็จ');
+                message.textContent = 'บันทึกตำแหน่งและสถานะแล้ว';
+                saved = true;
+                window.setTimeout(() => location.reload(), 900);
+            } catch (error) {
+                message.textContent = error.message;
+            } finally {
+                if (!saved) button.disabled = false;
+            }
         });
 
         $('txnForm').addEventListener('submit', async (e) => {
@@ -815,8 +962,12 @@
             function openQrLabels(productIds) {
                 const message = $('qrLabelMsg');
                 const labelList = $('qrLabelList');
+                const qrDialog = $('qrLabelDialog');
                 labelList.replaceChildren();
                 message.textContent = '';
+                qrDialog.dataset.labelSize = qrLabelSettings.label_size;
+                qrDialog.dataset.qrSize = String(qrLabelSettings.qr_size_mm);
+                document.documentElement.dataset.qrPaperSize = qrLabelSettings.paper_size;
 
                 if (typeof window.QRCode !== 'function') {
                     message.textContent = 'โหลดตัวสร้าง QR ไม่สำเร็จ โปรดตรวจสอบอินเทอร์เน็ตแล้วรีเฟรชหน้า';
@@ -833,26 +984,49 @@
 
                         const label = document.createElement('div');
                         label.className = 'qr-label';
+                        label.dataset.layout = qrLabelSettings.layout;
                         const info = document.createElement('div');
                         info.className = 'qr-label-info';
+                        const logo = document.createElement('img');
+                        logo.className = 'qr-label-logo';
+                        logo.src = <?= json_encode(APP_PUBLIC_BASE . 'assets/studbolt-logo.png', JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>;
+                        logo.alt = 'StudBolt';
+                        logo.hidden = !qrLabelSettings.show_logo;
                         const sku = document.createElement('strong');
-                        sku.textContent = product.sku;
-                        const description = document.createElement('span');
-                        description.textContent = `${product.size_mm} × ${product.length_mm} mm · ${product.grade}${product.standard_name ? ' · ' + product.standard_name : ''}`;
-                        const location = document.createElement('span');
-                        location.textContent = 'ตำแหน่ง: ' + (product.location_code || '-');
+                        sku.textContent = 'Part Number: ' + product.sku;
+                        const catalog = product.catalog || {};
+                        const formatDimension = (value) => value === null || value === undefined || value === '' ? '-' : `${value} mm`;
+                        const availableDetails = {
+                            size: ['Size', catalog.display_size || product.size_mm || '-'],
+                            diameter: ['Diameter', formatDimension(catalog.diameter_mm ?? product.diameter_mm)],
+                            length: ['Length', formatDimension(catalog.length_mm ?? product.length_mm)],
+                            material: ['Material', catalog.material_line || product.grade || '-'],
+                            thread: ['Thread', catalog.thread || product.standard_name || '-'],
+                            coating: ['Coating', catalog.coating_label || product.coating || '-'],
+                            nuts: ['Nuts', catalog.nut_display || '-'],
+                            washers: ['Washers', catalog.washer_display || '-'],
+                            jde: ['JDE', catalog.jde || product.jde || '-'],
+                            location: ['Location', catalog.shelf_location || product.shelf_location || '-']
+                        };
+                        const details = qrLabelSettings.fields.map((field) => {
+                            const [label, value] = availableDetails[field];
+                            const detail = document.createElement('span');
+                            detail.textContent = `${label}: ${value}`;
+                            return detail;
+                        });
                         const code = document.createElement('div');
                         code.className = 'qr-code';
+                        code.classList.add(`qr-size-${qrLabelSettings.qr_size_mm}`);
                         code.setAttribute('aria-label', 'QR Code ของ ' + product.sku);
-                        info.append(sku, description, location);
+                        info.append(logo, sku, ...details);
                         label.append(info, code);
                         labelList.append(label);
                         new window.QRCode(code, {
                             text: product.sku,
                             width: 240,
                             height: 240,
-                            colorDark: '#102a43',
-                            colorLight: '#ffffff',
+                            colorDark: qrLabelSettings.color_dark,
+                            colorLight: qrLabelSettings.color_light,
                             correctLevel: window.QRCode.CorrectLevel.M
                         });
                     });

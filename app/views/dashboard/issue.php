@@ -24,6 +24,40 @@
                     </div>
                 </div>
 
+                <?php if ($manager): ?>
+                    <form id="productLocationForm" class="product-location-form">
+                        <input type="hidden" name="csrf_token" value="<?= h($csrfToken) ?>">
+                        <input type="hidden" name="product_id" id="locationProductId">
+                        <section class="product-location-editor">
+                            <div class="product-location-heading">
+                                <h3>ตำแหน่งและสถานะ</h3>
+                                <p class="muted">เลือกสินค้าก่อนเพื่อแก้ไขและบันทึกข้อมูล แยกจากรายการรับเข้า / เบิกออก</p>
+                            </div>
+                            <div class="form-grid">
+                                <div>
+                                    <label for="locationCode">Lot Name (Master)</label>
+                                    <input class="input input-bordered" id="locationCode" name="location_code" maxlength="80" disabled>
+                                </div>
+                                <div>
+                                    <label for="shelfLocation">ตำแหน่งคลัง</label>
+                                    <input class="input input-bordered" id="shelfLocation" name="shelf_location" maxlength="80" disabled>
+                                </div>
+                                <div>
+                                    <label for="productActive">สถานะสินค้า</label>
+                                    <select class="select select-bordered" id="productActive" name="active" disabled>
+                                        <option value="1">ใช้งาน</option>
+                                        <option value="0">ปิดใช้งาน</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="product-location-actions">
+                                <span id="productLocationMsg" role="status" aria-live="polite">เลือกสินค้าก่อนเพื่อเปิดการแก้ไข</span>
+                                <button class="btn btn-outline" id="saveProductLocationBtn" type="submit" disabled>บันทึกตำแหน่งและสถานะ</button>
+                            </div>
+                        </section>
+                    </form>
+                <?php endif; ?>
+
                 <form id="txnForm" class="txn-form">
                     <input type="hidden" name="csrf_token" value="<?= h($csrfToken) ?>">
                     <input type="hidden" name="product_id" id="product_id">

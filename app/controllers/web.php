@@ -2,6 +2,7 @@
 require dirname(__DIR__) . '/config.php';
 require dirname(__DIR__) . '/security_headers.php';
 require dirname(__DIR__) . '/awarded.php';
+require dirname(__DIR__) . '/qr_settings.php';
 define('APP_BOOTSTRAPPED', true);
 
 $_SESSION['csrf_token'] ??= bin2hex(random_bytes(32));
@@ -89,11 +90,22 @@ if ($page === 'accounts' && !$manager) {
     http_response_code(403);
     exit('ไม่มีสิทธิ์เข้าถึง');
 }
-if (!in_array($page, ['dashboard', 'accounts'], true)) {
+if ($page === 'product_edit' && !$manager) {
+    http_response_code(403);
+    exit('ไม่มีสิทธิ์เข้าถึง');
+}
+if ($page === 'qr_settings' && !$manager) {
+    http_response_code(403);
+    exit('ไม่มีสิทธิ์เข้าถึง');
+}
+if (!in_array($page, ['dashboard', 'accounts', 'product_edit', 'qr_settings'], true)) {
     http_response_code(404);
     exit('ไม่พบหน้าที่ต้องการ');
 }
 $csrfToken = $_SESSION['csrf_token'];
+$qrLabelSettings = $manager && in_array($page, ['dashboard', 'qr_settings'], true)
+    ? loadQrLabelSettings(db())
+    : defaultQrLabelSettings();
 $pendingStockRequestCount = $manager
     ? (int) db()->query("SELECT COUNT(*) FROM stock_requests WHERE status = 'PENDING'")->fetchColumn()
     : 0;
@@ -108,7 +120,7 @@ if (isset($_GET['export']) && $_GET['export'] === 'template' && $manager) {
     header('Content-Disposition: attachment; filename="studbolt_products_template.csv"');
     $out = fopen('php://output', 'w');
     fwrite($out, "\xEF\xBB\xBF");
-    fputcsv($out, ['sku', 'size_mm', 'diameter_mm', 'length_mm', 'grade', 'standard_name', 'description', 'qty', 'min_qty', 'location_code']);
+    fputcsv($out, ['sku', 'size_mm', 'diameter_mm', 'length_mm', 'grade', 'standard_name', 'description', 'qty', 'min_qty', 'location_code', 'jde', 'short_description', 'coating', 'shelf_location']);
     fclose($out);
     exit;
 }
@@ -208,17 +220,18 @@ if (isset($_GET['export']) && $_GET['export'] === 'selected' && $manager) {
     foreach ($selectedDatasets as $dataset) {
         if ($dataset === 'products') {
             $rows = db()->query(
-                'SELECT sku, size_mm, diameter_mm, length_mm, grade, standard_name, description, qty, min_qty, location_code, active, created_at, updated_at
+                'SELECT sku, size_mm, diameter_mm, length_mm, grade, standard_name, description, jde, short_description, coating, qty, min_qty, location_code, shelf_location, active, created_at, updated_at
                  FROM products
                  ORDER BY id'
             )->fetchAll();
             $csvFiles['products.csv'] = $makeCsv(
-                ['SKU', 'ขนาด', 'เส้นผ่านศูนย์กลาง mm', 'ความยาว mm', 'เกรด', 'มาตรฐาน', 'รายละเอียด', 'คงเหลือ', 'จำนวนขั้นต่ำ', 'ตำแหน่ง', 'สถานะ', 'สร้างเมื่อ', 'แก้ไขล่าสุด'],
+                ['SKU', 'ขนาด', 'เส้นผ่านศูนย์กลาง mm', 'ความยาว mm', 'เกรด', 'มาตรฐาน', 'รายละเอียดต้นฉบับ', 'JDE', 'Short Description', 'Coating', 'คงเหลือ', 'จำนวนขั้นต่ำ', 'Lot Name', 'ตำแหน่งคลัง', 'สถานะ', 'สร้างเมื่อ', 'แก้ไขล่าสุด'],
                 $rows,
                 static fn(array $row): array => [
                     $csvSafeText($row['sku']), $csvSafeText($row['size_mm']), $row['diameter_mm'], $row['length_mm'],
                     $csvSafeText($row['grade']), $csvSafeText($row['standard_name']), $csvSafeText($row['description']),
-                    $row['qty'], $row['min_qty'], $csvSafeText($row['location_code']),
+                    $csvSafeText($row['jde']), $csvSafeText($row['short_description']), $csvSafeText($row['coating']),
+                    $row['qty'], $row['min_qty'], $csvSafeText($row['location_code']), $csvSafeText($row['shelf_location']),
                     (int) $row['active'] === 1 ? 'ใช้งาน' : 'ปิดใช้งาน', $row['created_at'], $row['updated_at'],
                 ]
             );
@@ -370,7 +383,7 @@ if (isset($_GET['export']) && $_GET['export'] === 'activity' && $manager) {
 
 if (isset($_GET['export']) && $_GET['export'] === 'products' && $manager) {
     $rows = db()->query(
-        'SELECT sku, size_mm, diameter_mm, length_mm, grade, standard_name, description, qty, min_qty, location_code
+        'SELECT sku, size_mm, diameter_mm, length_mm, grade, standard_name, description, jde, short_description, coating, qty, min_qty, location_code, shelf_location
          FROM products
          WHERE active = 1
          ORDER BY size_mm + 0, length_mm, grade'
@@ -381,7 +394,7 @@ if (isset($_GET['export']) && $_GET['export'] === 'products' && $manager) {
 
     $out = fopen('php://output', 'w');
     fwrite($out, "\xEF\xBB\xBF");
-    fputcsv($out, ['SKU', 'ขนาด', 'เส้นผ่านศูนย์กลาง mm', 'ความยาว mm', 'เกรด', 'มาตรฐาน', 'รายละเอียด', 'คงเหลือ', 'จำนวนขั้นต่ำ', 'ตำแหน่ง']);
+    fputcsv($out, ['SKU', 'ขนาด', 'เส้นผ่านศูนย์กลาง mm', 'ความยาว mm', 'เกรด', 'มาตรฐาน', 'รายละเอียดต้นฉบับ', 'JDE', 'Short Description', 'Coating', 'คงเหลือ', 'จำนวนขั้นต่ำ', 'Lot Name', 'ตำแหน่งคลัง']);
 
     foreach ($rows as $r) {
         fputcsv($out, [
@@ -392,9 +405,13 @@ if (isset($_GET['export']) && $_GET['export'] === 'products' && $manager) {
             $csvSafeText($r['grade']),
             $csvSafeText($r['standard_name']),
             $csvSafeText($r['description']),
+            $csvSafeText($r['jde']),
+            $csvSafeText($r['short_description']),
+            $csvSafeText($r['coating']),
             $r['qty'],
             $r['min_qty'],
             $csvSafeText($r['location_code']),
+            $csvSafeText($r['shelf_location']),
         ]);
     }
 
@@ -472,8 +489,64 @@ if ($page === 'accounts') {
     exit;
 }
 
+if ($page === 'product_edit') {
+    $product = null;
+    if (isset($_GET['id']) && $_GET['id'] !== '') {
+        $productId = filter_var($_GET['id'], FILTER_VALIDATE_INT);
+        if ($productId === false || $productId < 1) {
+            http_response_code(404);
+            exit('ไม่พบสินค้า');
+        }
+        $findProduct = db()->prepare('SELECT * FROM products WHERE id = ? LIMIT 1');
+        $findProduct->execute([$productId]);
+        $product = $findProduct->fetch();
+        if (!$product) {
+            http_response_code(404);
+            exit('ไม่พบสินค้า');
+        }
+    } else {
+        $productSearch = isset($_GET['product_search']) && is_string($_GET['product_search'])
+            ? trim($_GET['product_search'])
+            : '';
+        $productPageSize = 20;
+        $productPage = filter_var($_GET['product_page'] ?? 1, FILTER_VALIDATE_INT);
+        $productPage = $productPage === false ? 1 : max(1, $productPage);
+        $searchPattern = '%' . $productSearch . '%';
+        $searchSql = ' WHERE sku LIKE ? OR jde LIKE ? OR size_mm LIKE ? OR grade LIKE ?
+                       OR description LIKE ? OR short_description LIKE ? OR location_code LIKE ? OR shelf_location LIKE ?';
+        if ($productSearch !== '') {
+            $countProducts = db()->prepare('SELECT COUNT(*) FROM products' . $searchSql);
+            $countProducts->execute(array_fill(0, 8, $searchPattern));
+        } else {
+            $countProducts = db()->query('SELECT COUNT(*) FROM products');
+        }
+        $productTotal = (int) $countProducts->fetchColumn();
+        $productPages = max(1, (int) ceil($productTotal / $productPageSize));
+        $productPage = min($productPages, $productPage);
+        $productOffset = ($productPage - 1) * $productPageSize;
+        $productQuery = 'SELECT id, sku, size_mm, grade, jde, shelf_location, qty, min_qty, active
+                         FROM products'
+            . ($productSearch !== '' ? $searchSql : '')
+            . ' ORDER BY active DESC, sku LIMIT ' . $productPageSize
+            . ' OFFSET ' . $productOffset;
+        $listProducts = db()->prepare($productQuery);
+        $listProducts->execute($productSearch !== '' ? array_fill(0, 8, $searchPattern) : []);
+        $productRows = $listProducts->fetchAll();
+    }
+
+    require dirname(__DIR__) . '/views/layout.php';
+    require dirname(__DIR__) . '/views/product_edit.php';
+    exit;
+}
+
+if ($page === 'qr_settings') {
+    require dirname(__DIR__) . '/views/layout.php';
+    require dirname(__DIR__) . '/views/qr_settings.php';
+    exit;
+}
+
 $databaseProducts = db()->query(
-    'SELECT * FROM products WHERE active = 1 ORDER BY size_mm + 0, length_mm, grade'
+    'SELECT * FROM products WHERE active = 1 ORDER BY diameter_mm, length_mm, grade'
 )->fetchAll();
 $productsBySku = [];
 foreach ($databaseProducts as $product) {
@@ -482,25 +555,159 @@ foreach ($databaseProducts as $product) {
 
 $awardedCatalogAvailable = is_file(dirname(__DIR__) . '/data/awarded_items.csv');
 [$awardedHeaders, $awardedItems] = loadAwardedItems();
+$awardedColumnIndexes = awardedHeaderIndexes($awardedHeaders);
+$catalogValue = static function (array $item, string $key) use ($awardedColumnIndexes): string {
+    $index = $awardedColumnIndexes[$key] ?? null;
+    return $index === null ? '' : trim((string) ($item[$index] ?? ''));
+};
+$makeCatalogEntry = static function (array $item, string $sku, ?array $product) use ($catalogValue, $awardedColumnIndexes): array {
+    $size = $catalogValue($item, 'size');
+    [$diameterMm, $lengthMm] = awardedParseSize($size);
+    $masterDiameterMm = $catalogValue($item, 'diameter(mm)');
+    $masterLengthMm = $catalogValue($item, 'length(mm)');
+    if ($masterDiameterMm !== '' && is_numeric($masterDiameterMm)) {
+        $diameterMm = (float) $masterDiameterMm;
+    }
+    if ($masterLengthMm !== '' && is_numeric($masterLengthMm)) {
+        $lengthMm = (float) $masterLengthMm;
+    }
+    $coating = $catalogValue($item, 'coating');
+    $studMaterial = $catalogValue($item, 'studmaterial');
+    $nutMaterial = awardedNutMaterial($item, $awardedColumnIndexes);
+    $thread = $catalogValue($item, 'thread');
+    $nutQty = $catalogValue($item, 'nutqty');
+    $washerQty = $catalogValue($item, 'washerqty');
+    $washerSpec = $catalogValue($item, 'washertypespec');
+    $unitLabel = $catalogValue($item, 'unitofmeasure') ?: $catalogValue($item, 'uom');
+
+    if ($product !== null) {
+        $size = $size !== '' ? $size : (string) $product['size_mm'];
+        $diameterMm = $product['diameter_mm'] !== null ? (float) $product['diameter_mm'] : $diameterMm;
+        $lengthMm = (float) $product['length_mm'];
+        $coating = $coating !== '' ? $coating : (string) ($product['coating'] ?? '');
+        $studMaterial = $studMaterial !== '' ? $studMaterial : (string) $product['grade'];
+        $thread = $thread !== '' ? $thread : (string) $product['standard_name'];
+    }
+
+    $materialLine = implode(' / ', array_values(array_filter(
+        [$studMaterial, $nutMaterial],
+        static fn(string $value): bool => trim($value) !== ''
+    )));
+    $coatingLabel = $coating;
+    $coatingConflict = preg_match('/ZINC.*PTFE|PTFE.*ZINC/i', $coating) === 1;
+    if ($coatingConflict) {
+        $coatingClass = 'coating-conflict';
+    } elseif (preg_match('/XYLAN\s*1424.*BLUE/i', $coating)) {
+        $coatingLabel = 'Xylan 1424 Blue';
+    } elseif (preg_match('/XYLAN\s*1424.*BLACK/i', $coating)) {
+        $coatingLabel = 'Xylan 1424 Black';
+    } elseif (preg_match('/WHITFORD\s*XYLAN\s*1014/i', $coating)) {
+        $coatingLabel = 'Xylan 1014';
+    } elseif (preg_match('/ZINC\s*PLATED|HOT\s*DIP\s*GALVANIZED/i', $coating)) {
+        $coatingLabel = 'Zinc Plated';
+    } elseif (preg_match('/NO\s*COAT|UNCOATED|NO\s*COATING/i', $coating)) {
+        $coatingLabel = 'No Coating';
+    } elseif (preg_match('/PTFE/i', $coating)) {
+        $coatingLabel = 'PTFE Coated';
+    }
+
+    if (!$coatingConflict) {
+        $coatingClass = 'coating-other';
+    }
+    if (!$coatingConflict && stripos($coatingLabel, 'Xylan 1424 Blue') !== false) {
+        $coatingClass = 'coating-blue';
+    } elseif (!$coatingConflict && stripos($coatingLabel, 'Xylan 1424 Black') !== false) {
+        $coatingClass = 'coating-black';
+    } elseif (!$coatingConflict && stripos($coatingLabel, 'PTFE') !== false) {
+        $coatingClass = 'coating-ptfe';
+    } elseif (!$coatingConflict && stripos($coatingLabel, 'Zinc') !== false) {
+        $coatingClass = 'coating-zinc';
+    } elseif (!$coatingConflict && stripos($coatingLabel, 'No Coating') !== false) {
+        $coatingClass = 'coating-none';
+    }
+
+    $shortDescription = $catalogValue($item, 'shortdescription');
+    if ($shortDescription === '') {
+        $shortDescription = $product !== null ? (string) ($product['short_description'] ?? '') : '';
+        if ($shortDescription === '') {
+            $shortDescription = awardedShortDescription($item, $awardedColumnIndexes);
+        }
+    }
+    $partNumber = $catalogValue($item, 'partnumber');
+    if ($partNumber === '' && $product !== null) {
+        $partNumber = (string) $product['sku'];
+    }
+    $jde = $catalogValue($item, 'jde');
+    if ($jde === '' && $product !== null) {
+        $jde = (string) ($product['jde'] ?? '');
+    }
+    $nutDisplay = $nutQty !== '' ? $nutQty . ' ' . ($catalogValue($item, 'nuttype') ?: 'Nuts') : '';
+    $washerDisplay = $washerSpec !== '' ? trim($washerQty . ' ' . $washerSpec) : '';
+    $shelfLocation = $product === null ? '' : (string) ($product['shelf_location'] ?? '');
+    if ($shelfLocation === '') {
+        $shelfLocation = $catalogValue($item, 'shelflocation') ?: $catalogValue($item, 'location');
+    }
+
+    $searchText = implode(' ', array_merge(
+        array_map('strval', $item),
+        array_map('strval', [
+            $sku,
+            $jde,
+            $partNumber,
+            $size,
+            $studMaterial,
+            $coating,
+            $thread,
+            $nutMaterial,
+            $shortDescription,
+            $diameterMm,
+            $lengthMm,
+            $nutDisplay,
+            $washerDisplay,
+            $shelfLocation,
+            $product['qty'] ?? '',
+            $product['min_qty'] ?? '',
+            $product['location_code'] ?? '',
+            $product['description'] ?? '',
+        ])
+    ));
+
+    return [
+        'item' => $item,
+        'sku' => $sku,
+        'product' => $product,
+        'search_text' => $searchText,
+        'display_size' => awardedDisplaySize($size),
+        'diameter_mm' => $diameterMm,
+        'length_mm' => $lengthMm,
+        'short_description' => $shortDescription,
+        'jde' => $jde,
+        'part_number' => $partNumber,
+        'stud_material' => $studMaterial,
+        'material_line' => $materialLine,
+        'coating_label' => $coatingLabel,
+        'coating_class' => $coatingClass,
+        'thread' => $thread,
+        'nut_display' => $nutDisplay,
+        'washer_display' => $washerDisplay,
+        'unit_label' => $unitLabel !== '' ? $unitLabel : 'ชิ้น',
+        'shelf_location' => $shelfLocation,
+    ];
+};
 $awardedCatalog = [];
 $catalogSkus = [];
 $masterItemsWithoutSku = 0;
 foreach ($awardedItems as $item) {
-    $sku = awardedCatalogSku((string) ($item[4] ?? ''), (string) ($item[3] ?? ''));
+    $sku = awardedCatalogSku($catalogValue($item, 'partnumber'), $catalogValue($item, 'jde'));
     $product = $sku !== '' ? ($productsBySku[strtolower($sku)] ?? null) : null;
     if ($sku !== '') {
         $catalogSkus[strtolower($sku)] = true;
     } else {
         $masterItemsWithoutSku++;
     }
-    $awardedCatalog[] = [
-        'item' => $item,
-        'sku' => $sku,
-        'product' => $product,
-    ];
+    $awardedCatalog[] = $makeCatalogEntry($item, $sku, $product);
 }
 
-$awardedColumnIndexes = awardedHeaderIndexes($awardedHeaders);
 $manualCatalogItems = [];
 foreach ($databaseProducts as $product) {
     if (isset($catalogSkus[strtolower((string) $product['sku'])])) {
@@ -511,24 +718,39 @@ foreach ($databaseProducts as $product) {
     $manualValues = [
         'no.' => 'ระบบ',
         'lotname' => (string) $product['location_code'],
-        'awardedlineitemname' => (string) ($product['description'] ?: $product['sku']),
+        'awardedlineitemname' => (string) ($product['short_description'] ?: $product['description'] ?: $product['sku']),
         'partnumber' => (string) $product['sku'],
+        'jde' => (string) ($product['jde'] ?? ''),
         'size' => (string) $product['size_mm'],
         'thread' => (string) $product['standard_name'],
         'studmaterial' => (string) $product['grade'],
+        'shortdescription' => (string) ($product['short_description'] ?? ''),
+        'coating' => (string) ($product['coating'] ?? ''),
     ];
     foreach ($manualValues as $column => $value) {
         if (isset($awardedColumnIndexes[$column])) {
             $item[$awardedColumnIndexes[$column]] = $value;
         }
     }
-    $manualCatalogItems[] = [
-        'item' => $item,
-        'sku' => (string) $product['sku'],
-        'product' => $product,
-    ];
+    $manualCatalogItems[] = $makeCatalogEntry($item, (string) $product['sku'], $product);
 }
 $completeCatalog = array_merge($awardedCatalog, $manualCatalogItems);
+usort($completeCatalog, static function (array $left, array $right): int {
+    foreach (['diameter_mm', 'length_mm'] as $dimension) {
+        $leftValue = $left[$dimension];
+        $rightValue = $right[$dimension];
+        if ($leftValue === null && $rightValue !== null) {
+            return 1;
+        }
+        if ($leftValue !== null && $rightValue === null) {
+            return -1;
+        }
+        if ($leftValue !== null && $rightValue !== null && $leftValue !== $rightValue) {
+            return $leftValue <=> $rightValue;
+        }
+    }
+    return strnatcasecmp((string) $left['sku'], (string) $right['sku']);
+});
 $products = [];
 $seenProductIds = [];
 foreach ($completeCatalog as $entry) {
@@ -557,18 +779,98 @@ $totals = [
 $productSearch = isset($_GET['product_search']) && is_string($_GET['product_search'])
     ? trim($_GET['product_search'])
     : '';
-$filteredAwardedItems = $productSearch === ''
-    ? $completeCatalog
-    : array_values(array_filter($completeCatalog, static function (array $entry) use ($productSearch): bool {
-        $haystack = implode(' ', [
-            $entry['sku'],
-            implode(' ', $entry['item']),
-            $entry['product']['qty'] ?? '',
-            $entry['product']['grade'] ?? '',
-            $entry['product']['description'] ?? '',
-        ]);
-        return stripos($haystack, $productSearch) !== false;
-    }));
+$formatDiameterFilter = static function ($value): string {
+    if ($value === null || !is_numeric($value)) {
+        return '';
+    }
+
+    return rtrim(rtrim(number_format((float) $value, 4, '.', ''), '0'), '.');
+};
+$inventoryFilterQueryNames = [
+    'size' => 'filter_size',
+    'diameter' => 'filter_diameter',
+    'material' => 'filter_material',
+    'coating' => 'filter_coating',
+    'thread' => 'filter_thread',
+];
+$inventoryFilterFields = [
+    'size' => 'display_size',
+    'diameter' => 'diameter_mm',
+    'material' => 'stud_material',
+    'coating' => 'coating_label',
+    'thread' => 'thread',
+];
+$inventoryFilterOptions = array_fill_keys(array_keys($inventoryFilterFields), []);
+foreach ($completeCatalog as $entry) {
+    foreach ($inventoryFilterFields as $filterKey => $entryField) {
+        $value = $filterKey === 'diameter'
+            ? $formatDiameterFilter($entry[$entryField])
+            : trim((string) $entry[$entryField]);
+        $optionKey = $value === '' ? '__empty__' : $value;
+        $inventoryFilterOptions[$filterKey][$optionKey] = $value === ''
+            ? 'ไม่ระบุ'
+            : ($filterKey === 'diameter' ? $value . ' mm' : $value);
+    }
+}
+uksort($inventoryFilterOptions['diameter'], static function (string $left, string $right): int {
+    if ($left === $right) {
+        return 0;
+    }
+    if ($left === '__empty__') {
+        return 1;
+    }
+    if ($right === '__empty__') {
+        return -1;
+    }
+
+    return (float) $left <=> (float) $right;
+});
+foreach (['size', 'material', 'coating', 'thread'] as $filterKey) {
+    asort($inventoryFilterOptions[$filterKey], SORT_NATURAL | SORT_FLAG_CASE);
+}
+$inventoryFilters = [];
+foreach ($inventoryFilterQueryNames as $filterKey => $queryName) {
+    $requestedValue = isset($_GET[$queryName]) && is_string($_GET[$queryName])
+        ? $_GET[$queryName]
+        : '';
+    $inventoryFilters[$filterKey] = array_key_exists($requestedValue, $inventoryFilterOptions[$filterKey])
+        ? $requestedValue
+        : '';
+}
+$inventoryActiveFilterCount = count(array_filter(
+    $inventoryFilters,
+    static fn(string $value): bool => $value !== ''
+));
+$filteredAwardedItems = array_values(array_filter(
+    $completeCatalog,
+    static function (array $entry) use ($productSearch, $inventoryFilters, $inventoryFilterFields, $formatDiameterFilter): bool {
+        if ($productSearch !== '' && stripos((string) $entry['search_text'], $productSearch) === false) {
+            return false;
+        }
+
+        foreach ($inventoryFilterFields as $filterKey => $entryField) {
+            $selectedValue = $inventoryFilters[$filterKey];
+            if ($selectedValue === '') {
+                continue;
+            }
+
+            $entryValue = $filterKey === 'diameter'
+                ? $formatDiameterFilter($entry[$entryField])
+                : trim((string) $entry[$entryField]);
+            if ($selectedValue === '__empty__' ? $entryValue !== '' : $entryValue !== $selectedValue) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+));
+$inventoryQueryParams = $productSearch !== '' ? ['product_search' => $productSearch] : [];
+foreach ($inventoryFilterQueryNames as $filterKey => $queryName) {
+    if ($inventoryFilters[$filterKey] !== '') {
+        $inventoryQueryParams[$queryName] = $inventoryFilters[$filterKey];
+    }
+}
 $inventoryTotal = count($filteredAwardedItems);
 $inventoryPageSize = 10;
 $inventoryPages = max(1, (int) ceil($inventoryTotal / $inventoryPageSize));
@@ -578,12 +880,6 @@ $inventoryOffset = ($inventoryPage - 1) * $inventoryPageSize;
 $inventoryStart = $inventoryTotal === 0 ? 0 : $inventoryOffset + 1;
 $inventoryEnd = min($inventoryOffset + $inventoryPageSize, $inventoryTotal);
 $visibleAwardedItems = array_slice($filteredAwardedItems, $inventoryOffset, $inventoryPageSize);
-$visibleProducts = $productSearch === ''
-    ? $products
-    : array_values(array_filter($products, static fn(array $product): bool => stripos(
-        implode(' ', [$product['sku'], $product['size_mm'], $product['diameter_mm'], $product['length_mm'], $product['grade'], $product['standard_name'], $product['description']]),
-        $productSearch
-    ) !== false));
 
 $transactionTotal = (int) db()->query('SELECT COUNT(*) FROM transactions')->fetchColumn();
 $transactionPages = max(1, (int) ceil($transactionTotal / 10));

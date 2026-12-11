@@ -243,6 +243,29 @@
             });
         });
 
+        document.querySelectorAll('.delete-user-btn').forEach((button) => {
+            button.addEventListener('click', async () => {
+                const confirmed = window.confirm(
+                    `ยืนยันลบบัญชี "${button.dataset.username} (${button.dataset.userName})" อย่างถาวรหรือไม่? ผู้ใช้จะเข้าสู่ระบบไม่ได้ แต่ประวัติการทำรายการจะยังคงอยู่`
+                );
+                if (!confirmed) return;
+
+                button.disabled = true;
+                button.textContent = 'กำลังลบ...';
+                try {
+                    await requestAccountApi({
+                        action: 'delete_user',
+                        user_id: Number(button.dataset.userId)
+                    });
+                    location.reload();
+                } catch (error) {
+                    window.alert(error.message);
+                    button.disabled = false;
+                    button.textContent = 'ลบบัญชี';
+                }
+            });
+        });
+
         document.getElementById('userForm').addEventListener('submit', async (event) => {
             event.preventDefault();
             const form = event.currentTarget;

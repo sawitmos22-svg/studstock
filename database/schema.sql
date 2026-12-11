@@ -10,12 +10,14 @@ CREATE TABLE IF NOT EXISTS users (
 
 CREATE TABLE IF NOT EXISTS products (
   id INT AUTO_INCREMENT PRIMARY KEY, sku VARCHAR(80) UNIQUE NOT NULL,
-  size_mm VARCHAR(30) NOT NULL, diameter_mm DECIMAL(8,2) NULL, length_mm DECIMAL(8,2) NOT NULL,
+  size_mm VARCHAR(30) NOT NULL, diameter_mm DECIMAL(10,4) NULL, length_mm DECIMAL(10,4) NOT NULL,
   grade VARCHAR(80) NOT NULL, standard_name VARCHAR(80) DEFAULT '', description VARCHAR(500) DEFAULT '',
+  jde VARCHAR(80) DEFAULT '', short_description VARCHAR(500) DEFAULT '', coating VARCHAR(120) DEFAULT '',
+  shelf_location VARCHAR(80) DEFAULT '',
   qty INT NOT NULL DEFAULT 0, min_qty INT NOT NULL DEFAULT 0, location_code VARCHAR(80) DEFAULT '',
   active TINYINT(1) NOT NULL DEFAULT 1, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  INDEX idx_sku(sku), INDEX idx_size(size_mm)
+  INDEX idx_sku(sku), INDEX idx_size(size_mm), INDEX idx_jde(jde)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS transactions (
@@ -51,6 +53,13 @@ CREATE TABLE IF NOT EXISTS activity_logs (
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   CONSTRAINT fk_activity_user FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE SET NULL,
   INDEX idx_activity_date(created_at), INDEX idx_activity_user(user_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS qr_label_settings (
+  id TINYINT UNSIGNED NOT NULL PRIMARY KEY,
+  settings_json TEXT NOT NULL,
+  updated_by INT NULL,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Initial default accounts:

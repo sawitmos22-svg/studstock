@@ -60,24 +60,33 @@
                                     <td><?= (int) $account['active'] === 1 ? 'ใช้งาน' : 'ปิดใช้งาน' ?></td>
                                     <td><?= h($account['created_at']) ?></td>
                                     <td>
-                                        <button
-                                            class="btn btn-outline btn-sm change-user-password-btn"
-                                            type="button"
-                                            data-user-id="<?= (int) $account['id'] ?>"
-                                            data-user-name="<?= h($account['full_name']) ?>"
-                                        >เปลี่ยนรหัสผ่าน</button>
-                                        <?php if ((int) $account['id'] !== (int) $u['id']): ?>
+                                        <div class="account-actions">
                                             <button
-                                                class="btn btn-outline btn-sm set-user-active-btn"
+                                                class="btn btn-outline btn-sm change-user-password-btn"
                                                 type="button"
                                                 data-user-id="<?= (int) $account['id'] ?>"
                                                 data-user-name="<?= h($account['full_name']) ?>"
-                                                data-active="<?= (int) $account['active'] ?>"
-                                                aria-label="<?= (int) $account['active'] === 1 ? 'ระงับบัญชี ' : 'เปิดใช้งานบัญชี ' ?><?= h($account['full_name']) ?>"
-                                            ><?= (int) $account['active'] === 1 ? 'ระงับบัญชี' : 'เปิดใช้งาน' ?></button>
-                                        <?php else: ?>
-                                            <span class="muted">บัญชีปัจจุบัน · เปลี่ยนรหัสผ่านได้</span>
-                                        <?php endif; ?>
+                                            >เปลี่ยนรหัสผ่าน</button>
+                                            <?php if ((int) $account['id'] !== (int) $u['id']): ?>
+                                                <button
+                                                    class="btn btn-outline btn-sm set-user-active-btn"
+                                                    type="button"
+                                                    data-user-id="<?= (int) $account['id'] ?>"
+                                                    data-user-name="<?= h($account['full_name']) ?>"
+                                                    data-active="<?= (int) $account['active'] ?>"
+                                                    aria-label="<?= (int) $account['active'] === 1 ? 'ระงับบัญชี ' : 'เปิดใช้งานบัญชี ' ?><?= h($account['full_name']) ?>"
+                                                ><?= (int) $account['active'] === 1 ? 'ระงับบัญชี' : 'เปิดใช้งาน' ?></button>
+                                                <button
+                                                    class="btn btn-error btn-sm delete-user-btn"
+                                                    type="button"
+                                                    data-user-id="<?= (int) $account['id'] ?>"
+                                                    data-user-name="<?= h($account['full_name']) ?>"
+                                                    data-username="<?= h($account['username']) ?>"
+                                                >ลบบัญชี</button>
+                                            <?php else: ?>
+                                                <span class="muted">บัญชีปัจจุบัน</span>
+                                            <?php endif; ?>
+                                        </div>
                                     </td>
                                 </tr>
                             <?php endforeach; ?>

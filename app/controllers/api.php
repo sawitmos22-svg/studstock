@@ -2,6 +2,7 @@
 require dirname(__DIR__) . '/config.php';
 require dirname(__DIR__) . '/security_headers.php';
 require dirname(__DIR__) . '/awarded.php';
+require dirname(__DIR__) . '/qr_settings.php';
 
 header('Content-Type: application/json; charset=utf-8');
 try {
@@ -45,7 +46,7 @@ function normalizeImportHeader(string $header): string
         'part_number' => 'sku',
         'itemno' => 'sku',
         'itemnumber' => 'sku',
-        'jde' => 'sku',
+        'jde' => 'jde',
         'รหัสสินค้า' => 'sku',
         'size' => 'size_mm',
         'sizemm' => 'size_mm',
@@ -69,6 +70,14 @@ function normalizeImportHeader(string $header): string
         'itemname' => 'description',
         'item_name' => 'description',
         'รายละเอียด' => 'description',
+        'shortdescription' => 'short_description',
+        'coating' => 'coating',
+        'shelflocation' => 'shelf_location',
+        'location' => 'shelf_location',
+        'ตำแหน่งคลัง' => 'shelf_location',
+        'locationcode' => 'location_code',
+        'lotname' => 'location_code',
+        'ตำแหน่ง' => 'shelf_location',
         'qty' => 'qty',
         'quantity' => 'qty',
         'poqty' => 'qty',
@@ -79,10 +88,6 @@ function normalizeImportHeader(string $header): string
         'minqty' => 'min_qty',
         'minimumqty' => 'min_qty',
         'จำนวนขั้นต่ำ' => 'min_qty',
-        'location' => 'location_code',
-        'locationcode' => 'location_code',
-        'lotname' => 'location_code',
-        'ตำแหน่ง' => 'location_code',
     ];
 
     return $aliases[$header] ?? '';
@@ -137,14 +142,20 @@ function normalizeLegacyCatalogRows(array $rows): array
 
     $converted = [[
         'line' => 1,
-        'cells' => ['sku', 'size_mm', 'diameter_mm', 'length_mm', 'grade', 'standard_name', 'description', 'qty', 'min_qty', 'location_code'],
+        'cells' => ['sku', 'size_mm', 'diameter_mm', 'length_mm', 'grade', 'standard_name', 'description', 'qty', 'min_qty', 'location_code', 'jde', 'short_description', 'coating', 'shelf_location'],
     ]];
 
     foreach (array_slice($rows, 1) as $row) {
         $cells = $row['cells'] ?? [];
         $line = $row['line'] ?? count($converted) + 1;
 
-        $sku = $cellValue($cells, $headerMap, ['sku', 'partnumber', 'part_number', 'itemno', 'itemnumber', 'jde']);
+        $sku = $cellValue($cells, $headerMap, ['sku', 'partnumber', 'part_number', 'itemno', 'itemnumber']);
+        $jde = $cellValue($cells, $headerMap, ['jde']);
+        if ($sku === '') {
+            $sku = $jde;
+        }
+        $sku = awardedCatalogSku($sku, $jde);
+        $jde = preg_replace('/^(\d+)\.0+$/', '$1', trim($jde)) ?? trim($jde);
         if ($sku === '') {
             continue;
         }
@@ -156,13 +167,19 @@ function normalizeLegacyCatalogRows(array $rows): array
             $lengthMm = (float) $lengthMm;
         }
 
-        $grade = $cellValue($cells, $headerMap, ['grade', 'studmaterial', 'stud_material', 'material', 'coating']);
+        $grade = $cellValue($cells, $headerMap, ['grade', 'studmaterial', 'stud_material', 'material']);
         if ($grade === '') {
             $grade = 'UNSPECIFIED';
         }
 
         $thread = $cellValue($cells, $headerMap, ['standard_name', 'thread']);
         $description = $cellValue($cells, $headerMap, ['description', 'item_name', 'itemname']);
+        $sourceIndexes = awardedHeaderIndexes($header);
+        $shortDescription = $cellValue($cells, $headerMap, ['short_description']);
+        if ($shortDescription === '') {
+            $shortDescription = awardedShortDescription($cells, $sourceIndexes);
+        }
+        $coating = $cellValue($cells, $headerMap, ['coating']);
         $qty = 0;
         $qtyText = $cellValue($cells, $headerMap, ['qty', 'quantity', 'poqty', 'po1qty', 'po2qty', 'totalpoqty']);
         if ($qtyText !== '') {
@@ -181,7 +198,8 @@ function normalizeLegacyCatalogRows(array $rows): array
             }
         }
 
-        $location = $cellValue($cells, $headerMap, ['location_code', 'location', 'lotname']);
+        $location = $cellValue($cells, $headerMap, ['location_code', 'lotname']);
+        $shelfLocation = $cellValue($cells, $headerMap, ['shelf_location']);
 
         $converted[] = [
             'line' => $line,
@@ -196,6 +214,10 @@ function normalizeLegacyCatalogRows(array $rows): array
                 (string) $qty,
                 '0',
                 awardedClip($location, 80),
+                awardedClip($jde, 80),
+                awardedClip($shortDescription, 500),
+                awardedClip($coating, 120),
+                awardedClip($shelfLocation, 80),
             ],
         ];
     }
@@ -462,7 +484,9 @@ function validatedImportProducts(array $rows): array
         }
         if (strlen($sku) > 80 || strlen($size) > 30 || strlen($grade) > 80
             || strlen($values['standard_name'] ?? '') > 80 || strlen($values['description'] ?? '') > 500
-            || strlen($values['location_code'] ?? '') > 80) {
+            || strlen($values['location_code'] ?? '') > 80 || strlen($values['jde'] ?? '') > 80
+            || strlen($values['short_description'] ?? '') > 500 || strlen($values['coating'] ?? '') > 120
+            || strlen($values['shelf_location'] ?? '') > 80) {
             $errors[] = "แถว {$line}: ข้อมูลข้อความยาวเกินขนาดที่ระบบรองรับ";
             continue;
         }
@@ -495,9 +519,13 @@ function validatedImportProducts(array $rows): array
             'grade' => $grade,
             'standard_name' => $values['standard_name'] ?? '',
             'description' => $values['description'] ?? '',
+            'jde' => $values['jde'] ?? '',
+            'short_description' => $values['short_description'] ?? '',
+            'coating' => $values['coating'] ?? '',
             'qty' => $qty,
             'min_qty' => $minQty,
             'location_code' => $values['location_code'] ?? '',
+            'shelf_location' => $values['shelf_location'] ?? '',
         ];
     }
 
@@ -656,13 +684,18 @@ try {
         $pdo = db();
         $pdo->beginTransaction();
         $insert = $pdo->prepare(
-            'INSERT INTO products (sku, size_mm, diameter_mm, length_mm, grade, standard_name, description, qty, min_qty, location_code)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+            'INSERT INTO products (sku, size_mm, diameter_mm, length_mm, grade, standard_name, description, jde, short_description, coating, qty, min_qty, location_code, shelf_location)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
         );
         $findExisting = $pdo->prepare('SELECT id FROM products WHERE sku = ? LIMIT 1 FOR UPDATE');
         $updateExisting = $pdo->prepare(
             'UPDATE products
-             SET size_mm = ?, diameter_mm = ?, length_mm = ?, grade = ?, standard_name = ?, description = ?, location_code = ?, active = 1, updated_at = CURRENT_TIMESTAMP
+             SET size_mm = ?, diameter_mm = ?, length_mm = ?, grade = ?, standard_name = ?, description = ?,
+                 jde = CASE WHEN ? <> \'\' THEN ? ELSE jde END,
+                 short_description = ?, coating = ?,
+                 location_code = CASE WHEN ? <> \'\' THEN ? ELSE location_code END,
+                 shelf_location = CASE WHEN ? <> \'\' THEN ? ELSE shelf_location END,
+                 active = 1, updated_at = CURRENT_TIMESTAMP
              WHERE id = ?'
         );
         $initialStock = $pdo->prepare(
@@ -691,7 +724,14 @@ try {
                     $product['grade'],
                     $product['standard_name'],
                     $product['description'],
+                    $product['jde'],
+                    $product['jde'],
+                    $product['short_description'],
+                    $product['coating'],
                     $product['location_code'],
+                    $product['location_code'],
+                    $product['shelf_location'],
+                    $product['shelf_location'],
                     $productId,
                 ]);
             } else {
@@ -703,9 +743,13 @@ try {
                     $product['grade'],
                     $product['standard_name'],
                     $product['description'],
+                    $product['jde'],
+                    $product['short_description'],
+                    $product['coating'],
                     $product['qty'],
                     $product['min_qty'],
                     $product['location_code'],
+                    $product['shelf_location'],
                 ]);
                 $productId = (int) $pdo->lastInsertId();
             }
@@ -1076,18 +1120,24 @@ try {
             $diameter = (float) $diameterText;
         }
         $grade = trim($data['grade'] ?? '');
+        $jde = trim($data['jde'] ?? '');
+        $shortDescription = trim($data['short_description'] ?? '');
+        $coating = trim($data['coating'] ?? '');
+        $shelfLocation = trim($data['shelf_location'] ?? '');
+        $description = trim($data['description'] ?? '');
         $qty = (int) ($data['qty'] ?? 0);
         $min = (int) ($data['min_qty'] ?? 0);
         if (!$sku || !$size || !is_finite($length) || $length <= 0 || $length > 999999.99
-            || !$grade || $qty < 0 || $min < 0) {
+            || !$grade || $qty < 0 || $min < 0 || strlen($jde) > 80 || strlen($shortDescription) > 500
+            || strlen($coating) > 120 || strlen($shelfLocation) > 80 || strlen($description) > 500) {
             respond(['error' => 'กรุณากรอก SKU ขนาด ความยาว เกรด และจำนวนให้ถูกต้อง'], 422);
         }
 
         $pdo = db();
         $pdo->beginTransaction();
         $statement = $pdo->prepare(
-            'INSERT INTO products (sku, size_mm, diameter_mm, length_mm, grade, standard_name, description, qty, min_qty, location_code)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+            'INSERT INTO products (sku, size_mm, diameter_mm, length_mm, grade, standard_name, description, jde, short_description, coating, qty, min_qty, location_code, shelf_location)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
         );
         $statement->execute([
             $sku,
@@ -1096,10 +1146,14 @@ try {
             $length,
             $grade,
             trim($data['standard_name'] ?? ''),
-            trim($data['description'] ?? ''),
+            $description,
+            $jde,
+            $shortDescription,
+            $coating,
             $qty,
             $min,
             trim($data['location_code'] ?? ''),
+            $shelfLocation,
         ]);
         $productId = (int) $pdo->lastInsertId();
         if ($qty > 0) {
@@ -1119,6 +1173,262 @@ try {
         }
         $pdo->commit();
         respond(['ok' => true, 'id' => $productId]);
+    }
+
+    if (($data['action'] ?? '') === 'update_product') {
+        if ($u['role'] !== 'manager') {
+            respond(['error' => 'เฉพาะผู้จัดการเท่านั้น'], 403);
+        }
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            respond(['error' => 'คำสั่งนี้ต้องใช้ POST'], 405);
+        }
+        $csrfToken = $data['csrf_token'] ?? '';
+        if (!is_string($csrfToken) || !isset($_SESSION['csrf_token'])
+            || !hash_equals($_SESSION['csrf_token'], $csrfToken)) {
+            respond(['error' => 'คำขอหมดอายุหรือไม่ถูกต้อง กรุณารีเฟรชหน้าแล้วลองใหม่'], 403);
+        }
+        $productId = filter_var($data['product_id'] ?? null, FILTER_VALIDATE_INT);
+        if ($productId === false || $productId < 1) {
+            respond(['error' => 'รหัสสินค้าที่เลือกไม่ถูกต้อง'], 422);
+        }
+
+        $textFields = [
+            'sku' => 80,
+            'size_mm' => 30,
+            'grade' => 80,
+            'standard_name' => 80,
+            'description' => 500,
+            'jde' => 80,
+            'short_description' => 500,
+            'coating' => 120,
+            'location_code' => 80,
+            'shelf_location' => 80,
+        ];
+        $values = [];
+        foreach ($textFields as $field => $maxLength) {
+            $value = $data[$field] ?? '';
+            if (!is_string($value)) {
+                respond(['error' => 'ข้อมูลสินค้าไม่ถูกต้อง'], 422);
+            }
+            $value = trim($value);
+            $length = preg_match_all('/./us', $value);
+            if ($length === false || $length > $maxLength) {
+                respond(['error' => 'ข้อมูลสินค้าเกินความยาวที่กำหนด'], 422);
+            }
+            $values[$field] = $value;
+        }
+        if ($values['sku'] === '' || $values['size_mm'] === '' || $values['grade'] === '') {
+            respond(['error' => 'กรุณากรอก SKU, SIZE และ Stud Material'], 422);
+        }
+
+        $lengthText = $data['length_mm'] ?? '';
+        $diameterText = $data['diameter_mm'] ?? '';
+        if (!is_string($lengthText) || !is_string($diameterText)) {
+            respond(['error' => 'ข้อมูลขนาดสินค้าไม่ถูกต้อง'], 422);
+        }
+        $lengthText = trim($lengthText);
+        $diameterText = trim($diameterText);
+        $length = is_numeric($lengthText) ? (float) $lengthText : 0;
+        if (!is_finite($length) || $length <= 0 || $length > 999999.99) {
+            respond(['error' => 'ความยาวต้องเป็นตัวเลขตั้งแต่ 0.0001 ถึง 999999.99 mm'], 422);
+        }
+        $diameter = null;
+        if ($diameterText !== '') {
+            if (!is_numeric($diameterText) || !is_finite((float) $diameterText)
+                || (float) $diameterText < 0 || (float) $diameterText > 999999.99) {
+                respond(['error' => 'เส้นผ่านศูนย์กลางต้องเป็นตัวเลขตั้งแต่ 0 ถึง 999999.99 mm'], 422);
+            }
+            $diameter = (float) $diameterText;
+        }
+        $qty = filter_var($data['qty'] ?? null, FILTER_VALIDATE_INT);
+        $minQty = filter_var($data['min_qty'] ?? null, FILTER_VALIDATE_INT);
+        $active = filter_var($data['active'] ?? null, FILTER_VALIDATE_INT);
+        if ($qty === false || $qty < 0 || $qty > 2147483647
+            || $minQty === false || $minQty < 0 || $minQty > 2147483647
+            || !in_array($active, [0, 1], true)) {
+            respond(['error' => 'กรุณาระบุจำนวนสต๊อก จุดเตือน และสถานะให้ถูกต้อง'], 422);
+        }
+
+        $pdo = db();
+        $pdo->beginTransaction();
+        $findProduct = $pdo->prepare('SELECT sku, qty FROM products WHERE id = ? FOR UPDATE');
+        $findProduct->execute([$productId]);
+        $currentProduct = $findProduct->fetch();
+        if (!$currentProduct) {
+            $pdo->rollBack();
+            respond(['error' => 'ไม่พบสินค้า'], 404);
+        }
+
+        $updateProduct = $pdo->prepare(
+            'UPDATE products
+             SET sku = ?, size_mm = ?, diameter_mm = ?, length_mm = ?, grade = ?, standard_name = ?,
+                 description = ?, jde = ?, short_description = ?, coating = ?, location_code = ?,
+                 shelf_location = ?, qty = ?, min_qty = ?, active = ?, updated_at = CURRENT_TIMESTAMP
+             WHERE id = ?'
+        );
+        $updateProduct->execute([
+            $values['sku'],
+            $values['size_mm'],
+            $diameter,
+            $length,
+            $values['grade'],
+            $values['standard_name'],
+            $values['description'],
+            $values['jde'],
+            $values['short_description'],
+            $values['coating'],
+            $values['location_code'],
+            $values['shelf_location'],
+            $qty,
+            $minQty,
+            $active,
+            $productId,
+        ]);
+
+        $previousQty = (int) $currentProduct['qty'];
+        if ($qty !== $previousQty) {
+            $adjustment = $pdo->prepare(
+                "INSERT INTO transactions (product_id, user_id, user_username, user_full_name, txn_type, qty, balance_after, note)
+                 VALUES (?, ?, ?, ?, 'ADJUST', ?, ?, ?)"
+            );
+            $adjustment->execute([
+                $productId,
+                $u['id'],
+                $u['username'],
+                $u['full_name'],
+                $qty,
+                $qty,
+                'แก้ไขข้อมูลสินค้า · ปรับยอดจาก ' . number_format($previousQty) . ' เป็น ' . number_format($qty) . ' ชิ้น',
+            ]);
+        }
+
+        $log = $pdo->prepare(
+            "INSERT INTO activity_logs (user_id, username, full_name, event_type, details)
+             VALUES (?, ?, ?, 'PRODUCT_UPDATE', ?)"
+        );
+        $log->execute([
+            $u['id'],
+            $u['username'],
+            $u['full_name'],
+            'แก้ไขสินค้า ' . $currentProduct['sku'] . ' เป็น ' . $values['sku'],
+        ]);
+        $pdo->commit();
+        respond(['ok' => true, 'id' => $productId]);
+    }
+
+    if (($data['action'] ?? '') === 'update_product_location') {
+        if ($u['role'] !== 'manager') {
+            respond(['error' => 'เฉพาะผู้จัดการเท่านั้น'], 403);
+        }
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            respond(['error' => 'คำสั่งนี้ต้องใช้ POST'], 405);
+        }
+        $csrfToken = $data['csrf_token'] ?? '';
+        if (!is_string($csrfToken) || !isset($_SESSION['csrf_token'])
+            || !hash_equals($_SESSION['csrf_token'], $csrfToken)) {
+            respond(['error' => 'คำขอหมดอายุหรือไม่ถูกต้อง กรุณารีเฟรชหน้าแล้วลองใหม่'], 403);
+        }
+        $productId = filter_var($data['product_id'] ?? null, FILTER_VALIDATE_INT);
+        if ($productId === false || $productId < 1) {
+            respond(['error' => 'รหัสสินค้าที่เลือกไม่ถูกต้อง'], 422);
+        }
+
+        $values = [];
+        foreach (['location_code' => 80, 'shelf_location' => 80] as $field => $maxLength) {
+            $value = $data[$field] ?? '';
+            if (!is_string($value)) {
+                respond(['error' => 'ข้อมูลตำแหน่งสินค้าไม่ถูกต้อง'], 422);
+            }
+            $value = trim($value);
+            $length = preg_match_all('/./us', $value);
+            if ($length === false || $length > $maxLength) {
+                respond(['error' => 'ข้อมูลตำแหน่งสินค้าเกินความยาวที่กำหนด'], 422);
+            }
+            $values[$field] = $value;
+        }
+        $active = filter_var($data['active'] ?? null, FILTER_VALIDATE_INT);
+        if (!in_array($active, [0, 1], true)) {
+            respond(['error' => 'กรุณาระบุสถานะสินค้าให้ถูกต้อง'], 422);
+        }
+
+        $pdo = db();
+        $pdo->beginTransaction();
+        $findProduct = $pdo->prepare(
+            'SELECT sku, location_code, shelf_location, active FROM products WHERE id = ? FOR UPDATE'
+        );
+        $findProduct->execute([$productId]);
+        $currentProduct = $findProduct->fetch();
+        if (!$currentProduct) {
+            $pdo->rollBack();
+            respond(['error' => 'ไม่พบสินค้า'], 404);
+        }
+
+        $changes = [];
+        foreach ([
+            'location_code' => 'Lot Name',
+            'shelf_location' => 'ตำแหน่งคลัง',
+        ] as $field => $label) {
+            if ((string) $currentProduct[$field] !== $values[$field]) {
+                $changes[] = $label;
+            }
+        }
+        $currentActive = (int) $currentProduct['active'];
+        if ($currentActive !== $active) {
+            $changes[] = 'สถานะ';
+        }
+
+        if ($changes) {
+            $update = $pdo->prepare(
+                'UPDATE products
+                 SET location_code = ?, shelf_location = ?, active = ?, updated_at = CURRENT_TIMESTAMP
+                 WHERE id = ?'
+            );
+            $update->execute([$values['location_code'], $values['shelf_location'], $active, $productId]);
+
+            $log = $pdo->prepare(
+                "INSERT INTO activity_logs (user_id, username, full_name, event_type, details)
+                 VALUES (?, ?, ?, 'PRODUCT_UPDATE', ?)"
+            );
+            $log->execute([
+                $u['id'],
+                $u['username'],
+                $u['full_name'],
+                'แก้ไขตำแหน่งและสถานะสินค้า ' . $currentProduct['sku'] . ' · ปรับปรุง: ' . implode(', ', $changes),
+            ]);
+        }
+
+        $pdo->commit();
+        respond(['ok' => true, 'changed' => (bool) $changes]);
+    }
+
+    if (($data['action'] ?? '') === 'save_qr_label_settings') {
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            respond(['error' => 'คำสั่งนี้ต้องใช้ POST'], 405);
+        }
+        if ($u['role'] !== 'manager') {
+            respond(['error' => 'เฉพาะผู้จัดการเท่านั้นที่ตั้งค่าฉลาก QR ได้'], 403);
+        }
+        $csrfToken = $data['csrf_token'] ?? '';
+        if (!is_string($csrfToken) || !isset($_SESSION['csrf_token'])
+            || !hash_equals($_SESSION['csrf_token'], $csrfToken)) {
+            respond(['error' => 'คำขอหมดอายุหรือไม่ถูกต้อง กรุณารีเฟรชหน้าแล้วลองใหม่'], 403);
+        }
+        try {
+            $settings = normalizeQrLabelSettings($data['settings'] ?? null);
+        } catch (InvalidArgumentException $exception) {
+            respond(['error' => $exception->getMessage()], 422);
+        }
+
+        $settingsJson = json_encode($settings, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+        $saveSettings = db()->prepare(
+            'INSERT INTO qr_label_settings (id, settings_json, updated_by)
+             VALUES (1, ?, ?)
+             ON DUPLICATE KEY UPDATE settings_json = VALUES(settings_json),
+                                     updated_by = VALUES(updated_by),
+                                     updated_at = CURRENT_TIMESTAMP'
+        );
+        $saveSettings->execute([$settingsJson, (int) $u['id']]);
+        respond(['ok' => true, 'settings' => $settings]);
     }
 
     if (($data['action'] ?? '') === 'update_min_qty') {
@@ -1318,6 +1628,65 @@ try {
         respond(['ok' => true, 'active' => $active]);
     }
 
+    if (($data['action'] ?? '') === 'delete_user') {
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            respond(['error' => 'คำสั่งนี้ต้องใช้ POST'], 405);
+        }
+        if ($u['role'] !== 'manager') {
+            respond(['error' => 'เฉพาะผู้จัดการเท่านั้นที่ลบบัญชีได้'], 403);
+        }
+        $csrfToken = $data['csrf_token'] ?? '';
+        if (!is_string($csrfToken) || !isset($_SESSION['csrf_token'])
+            || !hash_equals($_SESSION['csrf_token'], $csrfToken)) {
+            respond(['error' => 'คำขอหมดอายุหรือไม่ถูกต้อง กรุณารีเฟรชหน้าแล้วลองใหม่'], 403);
+        }
+        $userId = filter_var($data['user_id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        if ($userId === false) {
+            respond(['error' => 'บัญชีผู้ใช้ที่เลือกไม่ถูกต้อง'], 422);
+        }
+        if ($userId === (int) $u['id']) {
+            respond(['error' => 'ไม่สามารถลบบัญชีของตัวเองได้'], 422);
+        }
+
+        $pdo = db();
+        $pdo->beginTransaction();
+        $pdo->query(
+            "SELECT id FROM users WHERE role = 'manager' ORDER BY id FOR UPDATE"
+        )->fetchAll(PDO::FETCH_COLUMN);
+        $findUser = $pdo->prepare('SELECT id, username, full_name, role FROM users WHERE id = ? FOR UPDATE');
+        $findUser->execute([$userId]);
+        $targetUser = $findUser->fetch();
+        if (!$targetUser) {
+            $pdo->rollBack();
+            respond(['error' => 'ไม่พบบัญชีผู้ใช้ที่ต้องการลบ'], 404);
+        }
+        if ($targetUser['role'] === 'manager') {
+            $otherActiveManagers = $pdo->prepare(
+                "SELECT COUNT(*) FROM users WHERE role = 'manager' AND active = 1 AND id <> ?"
+            );
+            $otherActiveManagers->execute([$userId]);
+            if ((int) $otherActiveManagers->fetchColumn() === 0) {
+                $pdo->rollBack();
+                respond(['error' => 'ต้องเหลือบัญชีผู้จัดการที่ใช้งานได้อย่างน้อย 1 บัญชี'], 422);
+            }
+        }
+
+        $log = $pdo->prepare(
+            "INSERT INTO activity_logs (user_id, username, full_name, event_type, details)
+             VALUES (?, ?, ?, 'USER_DELETE', ?)"
+        );
+        $log->execute([
+            $u['id'],
+            $u['username'],
+            $u['full_name'],
+            'ลบบัญชีผู้ใช้ ' . $targetUser['username'],
+        ]);
+        $delete = $pdo->prepare('DELETE FROM users WHERE id = ?');
+        $delete->execute([$userId]);
+        $pdo->commit();
+        respond(['ok' => true]);
+    }
+
     respond(['error' => 'ไม่รู้จักคำสั่ง'], 400);
 } catch (PDOException $e) {
     if ($pdo instanceof PDO && $pdo->inTransaction()) {
@@ -1329,6 +1698,12 @@ try {
         }
         if (($data['action'] ?? '') === 'create_product') {
             respond(['error' => 'SKU นี้มีอยู่ในระบบแล้ว'], 409);
+        }
+        if (($data['action'] ?? '') === 'update_product') {
+            respond(['error' => 'SKU นี้มีอยู่ในสินค้าอื่นแล้ว'], 409);
+        }
+        if (($data['action'] ?? '') === 'delete_user') {
+            respond(['error' => 'ลบบัญชีไม่ได้ กรุณาอัปเกรดฐานข้อมูลด้วย database/upgrade_user_deletion.sql ก่อน'], 409);
         }
         respond(['error' => 'SKU นี้มีอยู่แล้ว หรือพบ SKU ซ้ำในไฟล์ ระบบยกเลิกรายการทั้งหมด'], 409);
     }

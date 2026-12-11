@@ -5,6 +5,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>StudBolt Stock | เข้าสู่ระบบ</title>
+    <link rel="icon" type="image/png" href="<?= h(APP_PUBLIC_BASE) ?>assets/studbolt-logo.png">
     <link rel="stylesheet" href="<?= h(APP_PUBLIC_BASE) ?>assets/framework.css?v=<?= (int) filemtime(__DIR__ . '/../../public/assets/framework.css') ?>">
     <link rel="stylesheet" href="<?= h(APP_PUBLIC_BASE) ?>assets/style.css">
 </head>
@@ -12,7 +13,7 @@
     <div class="login-card card bg-base-100 shadow-2xl border border-base-200">
         <div class="card-body p-6 sm:p-8">
             <div class="flex items-center gap-3 mb-2">
-                <div class="brand-mark text-2xl">⚙</div>
+                <img class="brand-logo" src="<?= h(APP_PUBLIC_BASE) ?>assets/studbolt-logo.png" alt="StudBolt Stock">
                 <div>
                     <h1 class="text-2xl font-bold tracking-tight text-base-content m-0">StudBolt <span class="text-primary">Stock</span></h1>
                     <p class="text-xs text-base-content/60 m-0">ระบบจัดการคลังสินค้า Stud Bolt</p>
