@@ -1,0 +1,396 @@
+/* QR label dialog + print rules, carried over from the old style.css so printed labels keep their exact size. */
+
+.qr-dialog-box {
+    width: min(680px, calc(100vw - 28px));
+}
+
+#qrLabelDialog {
+    --qr-print-heading-size: 13;
+    --qr-print-detail-size: 11;
+}
+
+#qrLabelDialog[data-label-size="70x50"] {
+    --qr-print-heading-size: 16;
+    --qr-print-detail-size: 14;
+}
+
+.qr-label-list {
+    display: grid;
+    gap: 12px;
+    max-height: min(62vh, 620px);
+    overflow: auto;
+}
+
+#selectAllQrProducts,
+.select-qr-product {
+    width: 16px;
+    height: 16px;
+    accent-color: var(--blue);
+}
+
+.select-qr-product {
+    cursor: pointer;
+}
+
+.qr-label {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+    width: 100%;
+    min-height: 270px;
+    padding: 24px;
+    border: 1px solid #d8e1ec;
+    border-radius: 12px;
+    background: #fff;
+    color: #102a43;
+}
+
+.qr-label-info {
+    display: grid;
+    gap: 12px;
+    min-width: 0;
+}
+
+.qr-label-logo {
+    display: block;
+    width: 32px;
+    max-height: 24px;
+    object-fit: contain;
+}
+
+.qr-label-logo[hidden] {
+    display: none !important;
+}
+
+.qr-label-info strong {
+    overflow-wrap: anywhere;
+    font-size: clamp(1.4rem, 2.2vw, 1.65rem);
+    line-height: 1.2;
+}
+
+.qr-label-info span {
+    color: #486581;
+    font-size: 1.25rem;
+    line-height: 1.3;
+}
+
+.qr-label-info .qr-coating-dot {
+    display: inline-block;
+    font-size: inherit;
+    width: 1.3em;
+    height: 1.3em;
+    margin: 0 0.45em 0 0.2em;
+    border: 1px solid rgba(16, 42, 67, 0.35);
+    border-radius: 50%;
+    vertical-align: -0.25em;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+}
+
+.qr-coating-dot.coating-blue { background: #3b82f6; }
+.qr-coating-dot.coating-ptfe { background: #8a4fe0; }
+.qr-coating-dot.coating-black { background: #454b55; }
+.qr-coating-dot.coating-green { background: #22a447; }
+.qr-coating-dot.coating-pink { background: #e64980; }
+.qr-coating-dot.coating-zinc { background: #e3c040; }
+.qr-coating-dot.coating-none { background: #dc3545; }
+.qr-coating-dot.coating-other { background: #8a97a8; }
+.qr-coating-dot.coating-conflict { background: #e6a23c; }
+
+.qr-code {
+    display: grid;
+    flex: 0 0 auto;
+    place-items: center;
+    width: 190px;
+    height: 190px;
+}
+
+.qr-code img,
+.qr-code canvas {
+    display: block;
+    max-width: 100%;
+    max-height: 100%;
+}
+
+.qr-dialog-note {
+    margin: 14px 0;
+}
+
+.qr-dialog-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.qr-dialog-actions .btn {
+    flex: 1 1 auto;
+}
+
+.qr-preview-stage {
+    display: flex;
+    justify-content: center;
+    border: 1px dashed #cbd8e6;
+    border-radius: 14px;
+    background: #f7faff;
+    padding: 18px;
+}
+
+.qr-settings-preview {
+    max-width: 680px;
+}
+
+.qr-settings-preview-details {
+    display: grid;
+    gap: 5px;
+}
+
+.qr-code.qr-size-20 {
+    width: 76px;
+    height: 76px;
+}
+
+.qr-code.qr-size-25 {
+    width: 95px;
+    height: 95px;
+}
+
+.qr-code.qr-size-30 {
+    width: 114px;
+    height: 114px;
+}
+
+.qr-code.qr-size-35 {
+    width: 132px;
+    height: 132px;
+}
+
+.qr-code.qr-size-40 {
+    width: 151px;
+    height: 151px;
+}
+
+@media (max-width: 480px) {
+    .qr-label {
+        gap: 10px;
+        min-height: 210px;
+        padding: 12px;
+    }
+
+    .qr-label-info strong {
+        font-size: 1.25rem;
+    }
+
+    .qr-label-info span {
+        font-size: 1rem;
+    }
+
+    .qr-code {
+        width: 140px;
+        height: 140px;
+    }
+}
+
+@media print {
+    @page {
+        size: A4 portrait;
+        margin: 8mm;
+    }
+
+    @page qr-a4 {
+        size: A4 portrait;
+        margin: 8mm;
+    }
+
+    @page qr-a4-landscape {
+        size: A4 landscape;
+        margin: 8mm;
+    }
+
+    @page qr-a5 {
+        size: A5 portrait;
+        margin: 6mm;
+    }
+
+    @page qr-letter {
+        size: Letter portrait;
+        margin: 8mm;
+    }
+
+    html[data-qr-paper-size="A4"] body {
+        page: qr-a4;
+    }
+
+    html[data-qr-paper-size="A4-landscape"] body {
+        page: qr-a4-landscape;
+    }
+
+    html[data-qr-paper-size="A5"] body {
+        page: qr-a5;
+    }
+
+    html[data-qr-paper-size="Letter"] body {
+        page: qr-letter;
+    }
+
+    html,
+    body {
+        width: auto !important;
+        height: auto !important;
+        min-height: 0 !important;
+        margin: 0 !important;
+        overflow: visible !important;
+    }
+
+    body * {
+        visibility: hidden !important;
+    }
+
+    #qrLabelDialog[open],
+    #qrLabelDialog[open] * {
+        visibility: visible !important;
+    }
+
+    #qrLabelDialog[open] {
+        position: absolute !important;
+        inset: 0 auto auto 0 !important;
+        display: block !important;
+        width: 100% !important;
+        height: auto !important;
+        max-width: none !important;
+        max-height: none !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        overflow: visible !important;
+        border: 0 !important;
+        background: #fff !important;
+        break-inside: avoid !important;
+        page-break-inside: avoid !important;
+    }
+
+    #qrLabelDialog::backdrop {
+        background: transparent !important;
+    }
+
+    #qrLabelDialog .qr-dialog-heading,
+    #qrLabelDialog .qr-dialog-note,
+    #qrLabelDialog #qrLabelMsg,
+    #qrLabelDialog .qr-dialog-actions {
+        display: none !important;
+    }
+
+    #qrLabelDialog .qr-dialog-box {
+        display: block !important;
+        width: 100% !important;
+        height: auto !important;
+        max-width: none !important;
+        max-height: none !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        overflow: visible !important;
+        border: 0 !important;
+        border-radius: 0 !important;
+        box-shadow: none !important;
+    }
+
+    #qrLabelDialog .qr-label-list {
+        display: grid !important;
+        grid-template-columns: repeat(var(--qr-label-columns, 2), minmax(0, 1fr)) !important;
+        grid-auto-rows: var(--qr-label-row-height, 43mm) !important;
+        align-items: stretch !important;
+        gap: 4mm !important;
+        max-height: none !important;
+        overflow: visible !important;
+    }
+
+    #qrLabelDialog .qr-label {
+        display: flex !important;
+        width: auto !important;
+        height: auto !important;
+        min-height: 0 !important;
+        gap: 2mm !important;
+        margin: 0 !important;
+        padding: 2mm !important;
+        border: .25mm solid #d8e1ec !important;
+        border-radius: 2mm !important;
+        break-inside: avoid !important;
+        page-break-inside: avoid !important;
+    }
+
+    #qrLabelDialog .qr-label-info {
+        flex: 1 1 auto !important;
+        gap: 0.6mm !important;
+        overflow: visible !important;
+    }
+
+    #qrLabelDialog .qr-label-info strong {
+        font-size: var(--qr-fitted-font-size, calc(var(--qr-print-heading-size) * 1pt)) !important;
+        line-height: 1.1 !important;
+        white-space: nowrap;
+    }
+
+    #qrLabelDialog .qr-label-info > .qr-label-detail {
+        font-size: var(--qr-fitted-font-size, calc(var(--qr-print-detail-size) * 1pt)) !important;
+        line-height: 1.1 !important;
+        white-space: nowrap;
+    }
+
+    #qrLabelDialog .qr-label-info > .qr-label-detail[data-qr-field="material"] {
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+
+    #qrLabelDialog .qr-label-logo {
+        width: 8mm !important;
+        max-height: 6mm !important;
+    }
+
+    #qrLabelDialog .qr-code {
+        flex: 0 0 auto !important;
+    }
+
+    #qrLabelDialog .qr-code img,
+    #qrLabelDialog .qr-code canvas {
+        width: 100% !important;
+        height: 100% !important;
+        max-width: none !important;
+        max-height: none !important;
+    }
+
+    #qrLabelDialog[data-qr-size="20"] .qr-code {
+        width: 20mm !important;
+        height: 20mm !important;
+    }
+
+    #qrLabelDialog[data-qr-size="25"] .qr-code {
+        width: 25mm !important;
+        height: 25mm !important;
+    }
+
+    #qrLabelDialog[data-qr-size="30"] .qr-code {
+        width: 30mm !important;
+        height: 30mm !important;
+    }
+
+    #qrLabelDialog[data-qr-size="35"] .qr-code {
+        width: 35mm !important;
+        height: 35mm !important;
+    }
+
+    #qrLabelDialog[data-qr-size="40"] .qr-code {
+        width: 40mm !important;
+        height: 40mm !important;
+    }
+
+    #qrLabelDialog .qr-label[data-layout="vertical"] {
+        flex-direction: column !important;
+        align-items: center !important;
+        justify-content: center !important;
+        text-align: center !important;
+    }
+
+    #qrLabelDialog .qr-label[data-layout="vertical"] .qr-label-info {
+        width: 100% !important;
+        flex: 0 1 auto !important;
+    }
+}

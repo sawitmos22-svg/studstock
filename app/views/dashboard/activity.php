@@ -1,22 +1,22 @@
 <?php if (!defined('APP_BOOTSTRAPPED')) { http_response_code(404); exit; } ?>
 <?php if ($manager): ?>
-            <section id="activity" class="panel card bg-base-100 shadow-sm">
-                <div class="panel-title">
+            <section id="activity" class="panel mb-4">
+                <div class="panel-head">
                     <div>
                         <h2>ประวัติการเข้าใช้งาน</h2>
                         <p>หน้า <?= number_format($activityPage) ?> / <?= number_format($activityPages) ?> · เลือกรายการในหน้านี้เพื่อลบ</p>
                     </div>
-                    <div class="log-actions">
-                        <a class="btn btn-outline" href="index.php?export=activity">⇩ ส่งออก CSV</a>
+                    <div class="log-actions flex flex-wrap gap-2">
+                        <a class="btn btn-outline" href="index.php?export=activity"><i class="fa-solid fa-download" aria-hidden="true"></i> ส่งออก CSV</a>
                         <button class="btn btn-outline delete-selected-logs-btn" data-log-type="activity" type="button" disabled>ลบรายการที่เลือก</button>
                     </div>
                 </div>
 
-                <div class="table-wrap">
-                    <table class="table table-zebra">
+                <div class="overflow-x-auto">
+                    <table class="table card-table auto-label">
                         <thead>
                             <tr>
-                                <th><input class="select-all-logs" type="checkbox" aria-label="เลือกประวัติการเข้าใช้งานทั้งหมดในหน้านี้"></th>
+                                <th><input class="select-all-logs checkbox checkbox-sm" type="checkbox" aria-label="เลือกประวัติการเข้าใช้งานทั้งหมดในหน้านี้"></th>
                                 <th>วันเวลา</th>
                                 <th>กิจกรรม</th>
                                 <th>ชื่อ-นามสกุล</th>
@@ -43,7 +43,7 @@
                                 ];
                                 ?>
                                 <tr>
-                                    <td><input class="select-log-row" type="checkbox" value="<?= h($log['id']) ?>" aria-label="เลือก log ประวัติการเข้าใช้งาน"></td>
+                                    <td><input class="select-log-row checkbox checkbox-sm" type="checkbox" value="<?= h($log['id']) ?>" aria-label="เลือก log ประวัติการเข้าใช้งาน"></td>
                                     <td><?= h($log['created_at']) ?></td>
                                     <td><?= h($eventLabels[$log['event_type']] ?? $log['event_type']) ?></td>
                                     <td><?= h($log['full_name'] ?: 'ไม่พบข้อมูลผู้ใช้') ?></td>
@@ -63,11 +63,11 @@
                 <?php if ($activityPages > 1): ?>
                     <nav class="log-pagination" aria-label="หน้าประวัติการเข้าใช้งาน">
                         <?php if ($activityPage > 1): ?>
-                            <a class="btn btn-outline btn-sm" href="index.php?page=accounts&amp;activity_page=<?= $activityPage - 1 ?>#activity">‹ ก่อนหน้า</a>
+                            <a class="btn btn-outline btn-sm" href="index.php?page=accounts&amp;activity_page=<?= $activityPage - 1 ?>#activity"><i class="fa-solid fa-chevron-left" aria-hidden="true"></i> ก่อนหน้า</a>
                         <?php endif; ?>
                         <span>หน้า <?= number_format($activityPage) ?> จาก <?= number_format($activityPages) ?></span>
                         <?php if ($activityPage < $activityPages): ?>
-                            <a class="btn btn-outline btn-sm" href="index.php?page=accounts&amp;activity_page=<?= $activityPage + 1 ?>#activity">ถัดไป ›</a>
+                            <a class="btn btn-outline btn-sm" href="index.php?page=accounts&amp;activity_page=<?= $activityPage + 1 ?>#activity">ถัดไป <i class="fa-solid fa-chevron-right" aria-hidden="true"></i></a>
                         <?php endif; ?>
                     </nav>
                 <?php endif; ?>

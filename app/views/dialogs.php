@@ -1,18 +1,18 @@
 <?php if (!defined('APP_BOOTSTRAPPED')) { http_response_code(404); exit; } ?>
 <?php if ($canViewStock): ?>
-        <dialog id="inventoryFilterDialog" class="modal">
-            <form class="modal-box inventory-filter-box" method="get" action="index.php#inventory">
-                <div class="panel-title">
+        <dialog id="inventoryFilterDialog" class="modal modal-bottom sm:modal-middle">
+            <form class="modal-box inventory-filter-box max-h-[92dvh] w-full max-w-2xl" method="get" action="index.php#inventory">
+                <div class="panel-head">
                     <div>
                         <h2>ตัวกรองสินค้า</h2>
                         <p>เลือกจากข้อมูลสินค้าที่มีอยู่ในระบบ</p>
                     </div>
-                    <button class="btn btn-ghost btn-sm" id="closeInventoryFilterDialog" type="button" aria-label="ปิดหน้าต่าง">✕</button>
+                    <button class="btn btn-ghost btn-sm" id="closeInventoryFilterDialog" type="button" aria-label="ปิดหน้าต่าง"><i class="fa-solid fa-xmark text-lg" aria-hidden="true"></i></button>
                 </div>
                 <?php if ($productSearch !== ''): ?>
                     <input type="hidden" name="product_search" value="<?= h($productSearch) ?>">
                 <?php endif; ?>
-                <div class="inventory-filter-grid">
+                <div class="inventory-filter-grid grid gap-3 sm:grid-cols-2">
                     <?php
                     $inventoryFilterLabels = [
                         'size' => 'Size',
@@ -24,8 +24,8 @@
                     ?>
                     <?php foreach ($inventoryFilterQueryNames as $filterKey => $queryName): ?>
                         <div>
-                            <label for="inventoryFilter<?= h(ucfirst($filterKey)) ?>"><?= h($inventoryFilterLabels[$filterKey]) ?></label>
-                            <select class="select select-bordered" id="inventoryFilter<?= h(ucfirst($filterKey)) ?>" name="<?= h($queryName) ?>">
+                            <label class="field-label" for="inventoryFilter<?= h(ucfirst($filterKey)) ?>"><?= h($inventoryFilterLabels[$filterKey]) ?></label>
+                            <select class="select w-full" id="inventoryFilter<?= h(ucfirst($filterKey)) ?>" name="<?= h($queryName) ?>">
                                 <option value="">ทั้งหมด</option>
                                 <?php foreach ($inventoryFilterOptions[$filterKey] as $optionValue => $optionLabel): ?>
                                     <option value="<?= h((string) $optionValue) ?>" <?= $inventoryFilters[$filterKey] === (string) $optionValue ? 'selected' : '' ?>><?= h($optionLabel) ?></option>
@@ -34,156 +34,248 @@
                         </div>
                     <?php endforeach; ?>
                 </div>
-                <div class="inventory-filter-actions">
+                <div class="inventory-filter-actions modal-action">
                     <a class="btn btn-ghost" href="index.php<?= $productSearch !== '' ? '?product_search=' . rawurlencode($productSearch) : '' ?>#inventory">ล้างตัวกรอง</a>
-                    <button class="btn btn-primary" type="submit">ใช้ตัวกรอง</button>
+                    <button class="btn btn-primary" type="submit"><i class="fa-solid fa-filter" aria-hidden="true"></i> ใช้ตัวกรอง</button>
                 </div>
             </form>
+            <form method="dialog" class="modal-backdrop"><button aria-label="ปิด">ปิด</button></form>
         </dialog>
 <?php endif; ?>
 <?php if ($manager): ?>
-        <dialog id="clearStockDialog" class="modal">
-            <form id="clearStockForm" class="modal-box">
-                <div class="panel-title">
+        <dialog id="qrPrintOptionsDialog" class="modal modal-bottom sm:modal-middle">
+            <form id="qrPrintOptionsForm" class="modal-box inventory-filter-box qr-print-options-box max-h-[92dvh] w-full max-w-2xl">
+                <div class="panel-head">
+                    <div>
+                        <h2>เลือกตัวเลือกพิมพ์ QR</h2>
+                        <p id="qrPrintOptionsCount">เลือก QR ไว้ 0 รายการ</p>
+                    </div>
+                    <button class="btn btn-ghost btn-sm" id="closeQrPrintOptionsDialog" type="button" aria-label="ปิดหน้าต่าง"><i class="fa-solid fa-xmark text-lg" aria-hidden="true"></i></button>
+                </div>
+                <div class="inventory-filter-grid grid gap-3 sm:grid-cols-2">
+                    <fieldset class="qr-print-fields fieldset rounded-box border border-base-300 p-3 sm:col-span-2">
+                        <legend class="fieldset-legend">กรองรายการที่จะพิมพ์</legend>
+                        <div class="inventory-filter-grid grid gap-3 sm:grid-cols-2">
+                            <?php foreach ($inventoryFilterQueryNames as $filterKey => $queryName): ?>
+                                <div>
+                                    <label class="field-label" for="qrPrintFilter<?= h(ucfirst($filterKey)) ?>"><?= h($inventoryFilterLabels[$filterKey]) ?></label>
+                                    <select class="select w-full" id="qrPrintFilter<?= h(ucfirst($filterKey)) ?>" name="qr_filter_<?= h($filterKey) ?>">
+                                        <option value="">ทั้งหมด</option>
+                                        <?php foreach ($inventoryFilterOptions[$filterKey] as $optionValue => $optionLabel): ?>
+                                            <option value="<?= h((string) $optionValue) ?>"><?= h($optionLabel) ?></option>
+                                        <?php endforeach; ?>
+                                    </select>
+                                </div>
+                            <?php endforeach; ?>
+                        </div>
+                    </fieldset>
+                    <div>
+                        <label class="field-label" for="qrPrintLabelSize">ขนาดฉลาก</label>
+                        <select class="select w-full" id="qrPrintLabelSize" name="label_size">
+                            <?php foreach (['50x30' => '50 × 30 mm', '60x40' => '60 × 40 mm', '70x50' => '70 × 50 mm'] as $labelSize => $labelText): ?>
+                                <option value="<?= h($labelSize) ?>" <?= $qrLabelSettings['label_size'] === $labelSize ? 'selected' : '' ?>><?= h($labelText) ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="field-label" for="qrPrintCodeSize">ขนาด QR Code</label>
+                        <select class="select w-full" id="qrPrintCodeSize" name="qr_size_mm">
+                            <?php foreach ([20, 25, 30, 35, 40] as $qrSize): ?>
+                                <option value="<?= $qrSize ?>" <?= $qrLabelSettings['qr_size_mm'] === $qrSize ? 'selected' : '' ?>><?= $qrSize ?> mm</option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="field-label" for="qrPrintLayout">การจัดวางฉลาก</label>
+                        <select class="select w-full" id="qrPrintLayout" name="layout">
+                            <option value="horizontal" <?= $qrLabelSettings['layout'] === 'horizontal' ? 'selected' : '' ?>>แนวนอน · ข้อมูลซ้าย QR ขวา</option>
+                            <option value="vertical" <?= $qrLabelSettings['layout'] === 'vertical' ? 'selected' : '' ?>>แนวตั้ง · ข้อมูลด้านบน QR ด้านล่าง</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="field-label" for="qrPrintPaperSize">ขนาดกระดาษ</label>
+                        <select class="select w-full" id="qrPrintPaperSize" name="paper_size">
+                            <?php foreach (['A4' => 'A4 · แนวตั้ง', 'A4-landscape' => 'A4 · แนวนอน', 'A5' => 'A5 · แนวตั้ง', 'Letter' => 'Letter · แนวตั้ง'] as $paperSize => $paperText): ?>
+                                <option value="<?= h($paperSize) ?>" <?= $qrLabelSettings['paper_size'] === $paperSize ? 'selected' : '' ?>><?= h($paperText) ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                    <fieldset class="qr-print-fields fieldset rounded-box border border-base-300 p-3 sm:col-span-2">
+                        <legend class="fieldset-legend">ข้อมูลสินค้าที่แสดงบนฉลาก</legend>
+                        <?php
+                        $qrPrintFieldLabels = qrLabelFieldOptions();
+                        $qrPrintFieldOrder = array_merge(
+                            $qrLabelSettings['fields'],
+                            array_values(array_diff(array_keys($qrPrintFieldLabels), $qrLabelSettings['fields']))
+                        );
+                        ?>
+                        <div class="qr-print-field-grid grid grid-cols-2 gap-2">
+                            <?php foreach ($qrPrintFieldOrder as $fieldKey): ?>
+                                <label class="qr-print-field-option flex cursor-pointer items-center gap-2 text-sm">
+                                    <input class="checkbox checkbox-sm checkbox-primary" type="checkbox" name="fields" value="<?= h($fieldKey) ?>" <?= in_array($fieldKey, $qrLabelSettings['fields'], true) ? 'checked' : '' ?>>
+                                    <span><?= h($qrPrintFieldLabels[$fieldKey]) ?></span>
+                                </label>
+                            <?php endforeach; ?>
+                        </div>
+                    </fieldset>
+                    <label class="qr-print-logo-option flex cursor-pointer items-center gap-2 text-sm sm:col-span-2">
+                        <input class="checkbox checkbox-sm checkbox-primary" type="checkbox" name="show_logo" <?= $qrLabelSettings['show_logo'] ? 'checked' : '' ?>>
+                        <span>แสดงโลโก้ StudBolt บนฉลาก</span>
+                    </label>
+                </div>
+                <div class="inventory-filter-actions modal-action">
+                    <button class="btn btn-ghost" id="cancelQrPrintOptionsBtn" type="button">ยกเลิก</button>
+                    <button class="btn btn-primary" type="submit"><i class="fa-solid fa-eye" aria-hidden="true"></i> สร้างตัวอย่างฉลาก</button>
+                </div>
+            </form>
+            <form method="dialog" class="modal-backdrop"><button aria-label="ปิด">ปิด</button></form>
+        </dialog>
+
+        <dialog id="clearStockDialog" class="modal modal-bottom sm:modal-middle">
+            <form id="clearStockForm" class="modal-box w-full max-w-lg">
+                <div class="panel-head">
                     <div>
                         <h2>เคลียร์สต๊อกทั้งหมด</h2>
                         <p>ยืนยันการปรับยอดคงเหลือสินค้าเป็น 0</p>
                     </div>
-                    <button class="btn btn-ghost btn-sm" id="closeClearStockDialog" type="button" aria-label="ปิดหน้าต่าง">✕</button>
+                    <button class="btn btn-ghost btn-sm" id="closeClearStockDialog" type="button" aria-label="ปิดหน้าต่าง"><i class="fa-solid fa-xmark text-lg" aria-hidden="true"></i></button>
                 </div>
 
-                <div class="stock-clear-warning">
+                <div class="stock-clear-warning alert alert-warning alert-soft my-3 grid gap-1 text-sm">
                     <strong>การดำเนินการนี้มีผลกับยอดคงเหลือของสินค้าทุก SKU</strong>
                     <p>ระบบจะไม่ลบรายการสินค้าและไม่ลบประวัติเดิม โดยจะบันทึกประวัติปรับยอดสำหรับสินค้าที่มียอดคงเหลือ</p>
                 </div>
-                <label class="stock-clear-confirm">
-                    <input id="confirmClearStock" type="checkbox" required>
+                <label class="stock-clear-confirm my-2 flex cursor-pointer items-start gap-2 text-sm">
+                    <input id="confirmClearStock" class="checkbox checkbox-error" type="checkbox" required>
                     <span>ฉันยืนยันให้ปรับยอดคงเหลือสินค้าทั้งหมดเป็น 0</span>
                 </label>
-                <button class="btn btn-danger full" id="confirmClearStockBtn" type="submit" disabled>ยืนยันเคลียร์สต๊อก</button>
-                <div id="clearStockMsg" role="status" aria-live="polite"></div>
+                <button class="btn btn-error btn-block mt-2" id="confirmClearStockBtn" type="submit" disabled>ยืนยันเคลียร์สต๊อก</button>
+                <div id="clearStockMsg" class="mt-2 text-sm empty:hidden" role="status" aria-live="polite"></div>
             </form>
+            <form method="dialog" class="modal-backdrop"><button aria-label="ปิด">ปิด</button></form>
         </dialog>
 
-        <dialog id="importDialog" class="modal">
-            <form id="importForm" class="modal-box">
-                <div class="panel-title">
+        <dialog id="importDialog" class="modal modal-bottom sm:modal-middle">
+            <form id="importForm" class="modal-box grid w-full max-w-xl gap-3">
+                <div class="panel-head">
                     <div>
                         <h2>นำเข้า / ซิงก์รายการสินค้า Excel</h2>
                         <p>รองรับไฟล์ .csv และ .xlsx สูงสุด 5 MB (ไม่เกิน 10,000 รายการ)</p>
                     </div>
-                    <button class="btn btn-ghost btn-sm" id="closeImportDialog" type="button" aria-label="ปิดหน้าต่าง">✕</button>
+                    <button class="btn btn-ghost btn-sm" id="closeImportDialog" type="button" aria-label="ปิดหน้าต่าง"><i class="fa-solid fa-xmark text-lg" aria-hidden="true"></i></button>
                 </div>
 
-                <p class="muted">รองรับไฟล์ Master Awarded items (ชีตแรก) หรือเทมเพลต sku, size_mm, diameter_mm, length_mm, grade, standard_name, description, qty, min_qty, location_code</p>
-                <p class="muted">สินค้าใหม่เริ่มที่คงเหลือ 0 และจุดเตือน 0 เพื่อไม่เดาจำนวนสต๊อกจากยอด PO; ตั้งยอดและจุดเตือนหลังตรวจนับได้ในตาราง · แถวที่ไม่มี Part Number/JDE จะแสดงในตาราง Excel แต่ยังไม่สร้าง SKU</p>
-                <label class="stock-clear-confirm">
-                    <input type="checkbox" name="replace_catalog" value="1">
+                <p class="muted text-sm">รองรับไฟล์ Master Awarded items (ชีตแรก) หรือเทมเพลต sku, size_mm, diameter_mm, length_mm, grade, standard_name, description, qty, min_qty, location_code</p>
+                <p class="muted text-sm">สินค้าใหม่เริ่มที่คงเหลือ 0 และจุดเตือน 0 เพื่อไม่เดาจำนวนสต๊อกจากยอด PO; ตั้งยอดและจุดเตือนหลังตรวจนับได้ในตาราง · แถวที่ไม่มี Part Number/JDE จะแสดงในตาราง Excel แต่ยังไม่สร้าง SKU</p>
+                <label class="stock-clear-confirm my-2 flex cursor-pointer items-start gap-2 text-sm">
+                    <input class="checkbox checkbox-primary" type="checkbox" name="replace_catalog" value="1">
                     <span>ซิงก์กับ Excel: ซ่อนสินค้าเดิมที่ไม่อยู่ในไฟล์ (ไม่ลบยอดหรือประวัติ)</span>
                 </label>
-                <p class="muted">ถ้า SKU เดิมมีอยู่ ระบบจะอัปเดตรายละเอียดแต่คงยอดสต๊อกและจุดเตือนไว้</p>
-                <label for="importFile">เลือกไฟล์</label>
-                <input class="file-input file-input-bordered" id="importFile" name="file" type="file" accept=".csv,.xlsx" required>
-                <button class="btn btn-primary full" type="submit">ตรวจสอบและนำเข้า</button>
-                <div id="importMsg" role="status"></div>
+                <p class="muted text-sm">ถ้า SKU เดิมมีอยู่ ระบบจะอัปเดตรายละเอียดแต่คงยอดสต๊อกและจุดเตือนไว้</p>
+                <label class="field-label mb-0" for="importFile">เลือกไฟล์</label>
+                <input class="file-input w-full" id="importFile" name="file" type="file" accept=".csv,.xlsx" required>
+                <button class="btn btn-primary btn-block" type="submit"><i class="fa-solid fa-file-import" aria-hidden="true"></i> ตรวจสอบและนำเข้า</button>
+                <div id="importMsg" class="text-sm empty:hidden" role="status"></div>
             </form>
+            <form method="dialog" class="modal-backdrop"><button aria-label="ปิด">ปิด</button></form>
         </dialog>
 
-        <dialog id="productDialog" class="modal">
-            <form id="productForm" class="modal-box" method="dialog">
-                <div class="panel-title">
+        <dialog id="productDialog" class="modal modal-bottom sm:modal-middle">
+            <form id="productForm" class="modal-box max-h-[92dvh] w-full max-w-3xl" method="dialog">
+                <div class="panel-head">
                     <div>
                         <h2>เพิ่มสินค้า Stud Bolt</h2>
                         <p>แยก Part Number/JDE, Short Description และตำแหน่งคลังออกจากรายละเอียดต้นฉบับ</p>
                     </div>
-                    <button class="btn btn-ghost btn-sm" id="closeProductDialog" type="button" aria-label="ปิดหน้าต่าง">✕</button>
+                    <button class="btn btn-ghost btn-sm" id="closeProductDialog" type="button" aria-label="ปิดหน้าต่าง"><i class="fa-solid fa-xmark text-lg" aria-hidden="true"></i></button>
                 </div>
 
-                <div class="form-grid">
-                    <p class="product-form-section">ข้อมูลสินค้า — อิงตามคอลัมน์ในตาราง Master</p>
+                <div class="form-grid grid gap-3 sm:grid-cols-2">
+                    <p class="product-form-section mt-2 text-sm font-semibold text-primary sm:col-span-2">ข้อมูลสินค้า — อิงตามคอลัมน์ในตาราง Master</p>
                     <div>
-                        <label>Lot Name (Master)</label>
-                        <input class="input input-bordered" name="location_code" placeholder="4. STUD BOLT">
+                        <label class="field-label">Lot Name (Master)</label>
+                        <input class="input w-full" name="location_code" placeholder="4. STUD BOLT">
                     </div>
                     <div>
-                        <label>ตำแหน่งคลัง</label>
-                        <input class="input input-bordered" name="shelf_location" placeholder="A-01-02">
+                        <label class="field-label">ตำแหน่งคลัง</label>
+                        <input class="input w-full" name="shelf_location" placeholder="A-01-02">
                     </div>
                     <div>
-                        <label>รายละเอียดต้นฉบับ</label>
-                        <input class="input input-bordered" name="description" placeholder="รายละเอียดสินค้า">
+                        <label class="field-label">รายละเอียดต้นฉบับ</label>
+                        <input class="input w-full" name="description" placeholder="รายละเอียดสินค้า">
                     </div>
                     <div>
-                        <label>Short Description</label>
-                        <input class="input input-bordered" name="short_description" placeholder="Size | Material | Coating | Thread | Nut & Washer">
+                        <label class="field-label">Short Description</label>
+                        <input class="input w-full" name="short_description" placeholder="Size | Material | Coating | Thread | Nut & Washer">
                     </div>
                     <div>
-                        <label>Part Number (SKU) *</label>
-                        <input class="input input-bordered" name="sku" required placeholder="1000020294">
+                        <label class="field-label">Part Number (SKU) *</label>
+                        <input class="input w-full" name="sku" required placeholder="1000020294">
                     </div>
                     <div>
-                        <label>JDE</label>
-                        <input class="input input-bordered" name="jde" placeholder="48949">
+                        <label class="field-label">JDE</label>
+                        <input class="input w-full" name="jde" placeholder="48949">
                     </div>
                     <div>
-                        <label>SIZE *</label>
-                        <input class="input input-bordered" name="size_mm" required placeholder="DIA 3/4 IN X 5-1/2 IN LG">
+                        <label class="field-label">SIZE *</label>
+                        <input class="input w-full" name="size_mm" required placeholder="DIA 3/4 IN X 5-1/2 IN LG">
                         <small class="muted">บันทึกตามคอลัมน์ SIZE ใน Master (อาจเป็นหน่วย IN); ช่อง mm อยู่ด้านล่าง</small>
                     </div>
                     <div>
-                        <label>Thread</label>
-                        <input class="input input-bordered" name="standard_name" placeholder="DIN 976">
+                        <label class="field-label">Thread</label>
+                        <input class="input w-full" name="standard_name" placeholder="DIN 976">
                     </div>
                     <div>
-                        <label>Stud Material *</label>
-                        <input class="input input-bordered" name="grade" required placeholder="A4-70">
+                        <label class="field-label">Stud Material *</label>
+                        <input class="input w-full" name="grade" required placeholder="A4-70">
                     </div>
                     <div>
-                        <label>Coating</label>
-                        <input class="input input-bordered" name="coating" placeholder="PTFE Coated">
+                        <label class="field-label">Coating</label>
+                        <input class="input w-full" name="coating" placeholder="PTFE Coated">
                     </div>
-                    <p class="product-form-section">ข้อมูลสต๊อกระบบ — แยกจากคอลัมน์ยอด PO ใน Excel</p>
+                    <p class="product-form-section mt-2 text-sm font-semibold text-primary sm:col-span-2">ข้อมูลสต๊อกระบบ — แยกจากคอลัมน์ยอด PO ใน Excel</p>
                     <div>
-                        <label>เส้นผ่านศูนย์กลาง (mm)</label>
-                        <input class="input input-bordered" name="diameter_mm" type="number" min="0" max="999999.99" step="0.0001">
-                    </div>
-                    <div>
-                        <label>ความยาว (mm) *</label>
-                        <input class="input input-bordered" name="length_mm" type="number" min="0.0001" max="999999.99" step="0.0001" required>
+                        <label class="field-label">เส้นผ่านศูนย์กลาง (mm)</label>
+                        <input class="input w-full" name="diameter_mm" type="number" min="0" max="999999.99" step="0.0001">
                     </div>
                     <div>
-                        <label>จำนวนตั้งต้นในสต๊อกระบบ (ชิ้น)</label>
-                        <input class="input input-bordered" name="qty" type="number" min="0" value="0">
+                        <label class="field-label">ความยาว (mm) *</label>
+                        <input class="input w-full" name="length_mm" type="number" min="0.0001" max="999999.99" step="0.0001" required>
                     </div>
                     <div>
-                        <label>จุดเตือนสต๊อกขั้นต่ำ (ชิ้น)</label>
-                        <input class="input input-bordered" name="min_qty" type="number" min="0" value="0">
+                        <label class="field-label">จำนวนตั้งต้นในสต๊อกระบบ (ชิ้น)</label>
+                        <input class="input w-full" name="qty" type="number" min="0" value="0">
+                    </div>
+                    <div>
+                        <label class="field-label">จุดเตือนสต๊อกขั้นต่ำ (ชิ้น)</label>
+                        <input class="input w-full" name="min_qty" type="number" min="0" value="0">
                     </div>
                 </div>
-                <p class="muted">จำนวนตั้งต้นคือยอดตรวจนับจริงในสต๊อกระบบ ไม่ใช่ Forecast Usage หรือ Total Quantity received from PO placed</p>
+                <p class="muted text-sm">จำนวนตั้งต้นคือยอดตรวจนับจริงในสต๊อกระบบ ไม่ใช่ Forecast Usage หรือ Total Quantity received from PO placed</p>
 
-                <button class="btn btn-primary full" type="submit">บันทึกสินค้า</button>
-                <div id="productMsg"></div>
+                <button class="btn btn-primary btn-block mt-4" type="submit"><i class="fa-solid fa-floppy-disk" aria-hidden="true"></i> บันทึกสินค้า</button>
+                <div id="productMsg" class="mt-2 text-sm empty:hidden" role="status"></div>
             </form>
+            <form method="dialog" class="modal-backdrop"><button aria-label="ปิด">ปิด</button></form>
         </dialog>
 
-        <dialog id="qrLabelDialog" class="modal">
-            <div class="modal-box qr-dialog-box">
-                <div class="panel-title qr-dialog-heading">
+        <dialog id="qrLabelDialog" class="modal modal-bottom sm:modal-middle">
+            <div class="modal-box qr-dialog-box max-h-[92dvh] w-full max-w-3xl">
+                <div class="panel-head qr-dialog-heading">
                     <div>
                         <h2>ฉลาก QR สินค้า</h2>
                         <p>พิมพ์แล้วนำไปติดที่กล่องสินค้า</p>
                     </div>
-                    <button class="btn btn-ghost btn-sm" id="closeQrLabelDialog" type="button" aria-label="ปิดหน้าต่าง">✕</button>
+                    <button class="btn btn-ghost btn-sm" id="closeQrLabelDialog" type="button" aria-label="ปิดหน้าต่าง"><i class="fa-solid fa-xmark text-lg" aria-hidden="true"></i></button>
                 </div>
 
                 <div class="qr-label-list" id="qrLabelList">
                 </div>
                 <p class="muted qr-dialog-note" id="qrLabelNote">QR นี้บันทึก SKU เพื่อใช้ค้นหาสินค้าในระบบ</p>
                 <p id="qrLabelMsg" role="status" aria-live="polite"></p>
-                <div class="qr-dialog-actions">
-                    <a class="btn btn-outline" href="index.php?page=qr_settings">ตั้งค่าฉลาก QR</a>
-                    <button class="btn btn-primary full" id="printQrLabelBtn" type="button">พิมพ์ฉลาก</button>
+                <div class="qr-dialog-actions modal-action">
+                    <a class="btn btn-outline" href="index.php?page=qr_settings"><i class="fa-solid fa-gear" aria-hidden="true"></i> ตั้งค่าฉลาก QR</a>
+                    <button class="btn btn-primary" id="printQrLabelBtn" type="button"><i class="fa-solid fa-print" aria-hidden="true"></i> พิมพ์ฉลาก</button>
                 </div>
             </div>
         </dialog>

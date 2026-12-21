@@ -12,6 +12,7 @@ foreach ($completeCatalog as $entry) {
     }
 
     $transactionProductDetails[$productId] = [
+        'excel_no' => $entry['excel_no'],
         'display_size' => $entry['display_size'],
         'diameter_mm' => $entry['diameter_mm'],
         'length_mm' => $entry['length_mm'],
@@ -279,7 +280,7 @@ foreach ($completeCatalog as $entry) {
                 } else {
                     lowProducts.slice(0, 10).forEach((item) => {
                         const row = document.createElement('div'); row.className = 'low-item';
-                        const icon = document.createElement('span'); icon.className = 'warning-icon'; icon.textContent = '!';
+                        const icon = document.createElement('span'); icon.className = 'warning-icon'; const iconGlyph = document.createElement('i'); iconGlyph.className = 'fa-solid fa-triangle-exclamation text-sm'; iconGlyph.setAttribute('aria-hidden', 'true'); icon.append(iconGlyph);
                         const details = document.createElement('div');
                         const sku = document.createElement('b'); sku.textContent = item.sku; details.append(sku);
                         const desc = document.createElement('small'); desc.textContent = (item.size_mm || '') + ' · ' + (item.grade || ''); details.append(desc);
@@ -403,14 +404,14 @@ foreach ($completeCatalog as $entry) {
                                 <strong>${esc(catalog.jde || selected.jde || '-')}</strong>
                             </div>
                             <div class="inventory-item-part-number">
-                                <small>Part Number</small>
-                                <strong>${esc(catalog.part_number || selected.sku || '-')}</strong>
+                                <small>No.</small>
+                                <strong>${esc(catalog.excel_no || '-')}</strong>
                             </div>
                         </div>
                         <div class="inventory-item-location">ตำแหน่งคลัง: <strong>${esc(catalog.shelf_location || selected.shelf_location || '-')}</strong></div>
                     </div>
                 </div>
-                <div class="stock-number grid gap-1 border-l border-slate-200 pl-4">
+                <div class="stock-number">
                     <small>คงเหลือ (${esc(catalog.unit_label || 'ชิ้น')})</small>
                     <strong data-selected-qty>${selected.qty.toLocaleString('en-US')}</strong>
                     <span class="badge ${selectedStatusClass}" data-selected-stock-status>${selectedStatusText}</span>
@@ -495,7 +496,7 @@ foreach ($completeCatalog as $entry) {
                 row.append(transactionCell(transaction.created_at));
                 const typeCell = transactionCell('');
                 const badge = document.createElement('span');
-                badge.className = `badge ${transaction.txn_type === 'OUT' ? 'badge-warning' : 'badge-success'} badge-outline`;
+                badge.className = `badge ${transaction.txn_type === 'OUT' ? 'badge-warning' : (transaction.txn_type === 'IN' ? 'badge-success' : 'badge-info')} badge-soft`;
                 badge.textContent = transaction.txn_type === 'OUT' ? 'เบิกออก' : (transaction.txn_type === 'IN' ? 'รับเข้า' : 'ปรับยอด');
                 typeCell.append(badge);
                 row.append(typeCell);
@@ -520,7 +521,7 @@ foreach ($completeCatalog as $entry) {
                 const previous = document.createElement('a');
                 previous.className = 'btn btn-outline btn-sm';
                 previous.href = `index.php?txn_page=${page - 1}#history`;
-                previous.textContent = '‹ ก่อนหน้า';
+                previous.textContent = 'ก่อนหน้า';
                 transactionPagination.append(previous);
             }
             const label = document.createElement('span');
@@ -530,7 +531,7 @@ foreach ($completeCatalog as $entry) {
                 const next = document.createElement('a');
                 next.className = 'btn btn-outline btn-sm';
                 next.href = `index.php?txn_page=${page + 1}#history`;
-                next.textContent = 'ถัดไป ›';
+                next.textContent = 'ถัดไป';
                 transactionPagination.append(next);
             }
         };
@@ -899,27 +900,160 @@ foreach ($completeCatalog as $entry) {
 
             const printSelectedQrButton = $('printSelectedQrBtn');
             const selectAllQrProducts = $('selectAllQrProducts');
+            const qrPrintOptionsDialog = $('qrPrintOptionsDialog');
+            const qrPrintOptionsForm = $('qrPrintOptionsForm');
+            let pendingQrProductIds = [];
+            const qrSelectionStorageKey = 'studbolt.qrSelection';
+            const inventoryFilterQueryNames = <?= json_encode(array_values($inventoryFilterQueryNames), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>;
+            const filteredQrProductIds = <?= json_encode(array_values(array_map(
+                static fn(array $entry): int => (int) $entry['product']['id'],
+                array_filter($filteredAwardedItems, static fn(array $entry): bool => $entry['product'] !== null)
+            ))) ?>.filter((id) => products.some((product) => product.id === id));
+            const knownProductIds = new Set(products.map((product) => product.id));
+            const qrSelection = new Set();
+            try {
+                const storedIds = JSON.parse(sessionStorage.getItem(qrSelectionStorageKey) || '[]');
+                if (Array.isArray(storedIds)) {
+                    storedIds.filter((id) => knownProductIds.has(id)).forEach((id) => qrSelection.add(id));
+                }
+            } catch {
+                qrSelection.clear();
+            }
+            const saveQrSelection = () => {
+                try {
+                    sessionStorage.setItem(qrSelectionStorageKey, JSON.stringify([...qrSelection]));
+                } catch {
+                    // Selection still works for the current page when storage is unavailable.
+                }
+            };
             const updateQrSelection = () => {
                 const checkboxes = [...document.querySelectorAll('.select-qr-product')];
-                const selectedCount = checkboxes.filter((checkbox) => checkbox.checked).length;
-                printSelectedQrButton.disabled = selectedCount === 0;
-                printSelectedQrButton.textContent = `พิมพ์ QR ที่เลือก (${selectedCount.toLocaleString('en-US')})`;
-                selectAllQrProducts.checked = checkboxes.length > 0 && selectedCount === checkboxes.length;
-                selectAllQrProducts.indeterminate = selectedCount > 0 && selectedCount < checkboxes.length;
+                const pageSelectedCount = checkboxes.filter((checkbox) => checkbox.checked).length;
+                printSelectedQrButton.disabled = qrSelection.size === 0 && filteredQrProductIds.length === 0;
+                const printGlyph = document.createElement('i');
+                printGlyph.className = 'fa-solid fa-print';
+                printGlyph.setAttribute('aria-hidden', 'true');
+                printSelectedQrButton.replaceChildren(printGlyph, ' ' + (qrSelection.size > 0
+                    ? `พิมพ์ QR ที่เลือก (${qrSelection.size.toLocaleString('en-US')})`
+                    : `พิมพ์ QR ทั้งหมดที่ค้นหา (${filteredQrProductIds.length.toLocaleString('en-US')})`));
+                selectAllQrProducts.checked = checkboxes.length > 0 && pageSelectedCount === checkboxes.length;
+                selectAllQrProducts.indeterminate = pageSelectedCount > 0 && pageSelectedCount < checkboxes.length;
             };
+            const setQrProductSelected = (productId, isSelected) => {
+                if (isSelected) {
+                    qrSelection.add(productId);
+                } else {
+                    qrSelection.delete(productId);
+                }
+            };
+            document.querySelectorAll('.select-qr-product').forEach((checkbox) => {
+                checkbox.checked = qrSelection.has(Number(checkbox.value));
+            });
             selectAllQrProducts.addEventListener('change', () => {
                 document.querySelectorAll('.select-qr-product').forEach((checkbox) => {
                     checkbox.checked = selectAllQrProducts.checked;
+                    setQrProductSelected(Number(checkbox.value), checkbox.checked);
                 });
+                saveQrSelection();
                 updateQrSelection();
             });
             document.querySelectorAll('.select-qr-product').forEach((checkbox) => {
-                checkbox.addEventListener('change', updateQrSelection);
+                checkbox.addEventListener('change', () => {
+                    setQrProductSelected(Number(checkbox.value), checkbox.checked);
+                    saveQrSelection();
+                    updateQrSelection();
+                });
+            });
+            const selectAllQrPagesButton = $('selectAllQrPagesBtn');
+            selectAllQrPagesButton.textContent = `เลือกทุกหน้าที่ค้นหา (${filteredQrProductIds.length.toLocaleString('en-US')})`;
+            selectAllQrPagesButton.disabled = filteredQrProductIds.length === 0;
+            selectAllQrPagesButton.addEventListener('click', () => {
+                filteredQrProductIds.forEach((id) => qrSelection.add(id));
+                document.querySelectorAll('.select-qr-product').forEach((checkbox) => {
+                    checkbox.checked = qrSelection.has(Number(checkbox.value));
+                });
+                saveQrSelection();
+                updateQrSelection();
+            });
+            $('clearQrSelectionBtn').addEventListener('click', () => {
+                qrSelection.clear();
+                document.querySelectorAll('.select-qr-product').forEach((checkbox) => {
+                    checkbox.checked = false;
+                });
+                saveQrSelection();
+                const url = new URL(window.location.href);
+                const hasActiveFilter = inventoryFilterQueryNames.some((name) => {
+                    const value = url.searchParams.get(name);
+                    return value !== null && value !== '';
+                });
+                if (hasActiveFilter) {
+                    inventoryFilterQueryNames.forEach((name) => url.searchParams.delete(name));
+                    url.searchParams.delete('inventory_page');
+                    window.location.assign(url);
+                    return;
+                }
+                updateQrSelection();
+            });
+            updateQrSelection();
+            const qrFilterKeys = ['size', 'diameter', 'material', 'coating', 'thread'];
+            const qrFilterData = <?php
+                $qrFilterData = [];
+                foreach ($completeCatalog as $entry) {
+                    if ($entry['product'] === null) {
+                        continue;
+                    }
+                    $filterValues = [];
+                    foreach ($inventoryFilterFields as $filterKey => $entryField) {
+                        $filterValue = $filterKey === 'diameter'
+                            ? $formatDiameterFilter($entry[$entryField])
+                            : trim((string) $entry[$entryField]);
+                        $filterValues[$filterKey] = $filterValue === '' ? '__empty__' : $filterValue;
+                    }
+                    $qrFilterData[(int) $entry['product']['id']] = $filterValues;
+                }
+                echo json_encode($qrFilterData, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_FORCE_OBJECT);
+            ?>;
+            const getQrPrintPool = () => qrSelection.size > 0 ? [...qrSelection] : filteredQrProductIds;
+            const getQrPrintIds = () => {
+                const activeFilters = qrFilterKeys
+                    .map((key) => [key, qrPrintOptionsForm.elements[`qr_filter_${key}`].value])
+                    .filter(([, value]) => value !== '');
+                return getQrPrintPool().filter((id) => activeFilters.every(([key, value]) => qrFilterData[id]?.[key] === value));
+            };
+            const updateQrPrintCount = () => {
+                const matchedCount = getQrPrintIds().length;
+                const poolCount = getQrPrintPool().length;
+                const source = qrSelection.size > 0 ? 'ที่เลือก' : 'ที่ค้นหา';
+                $('qrPrintOptionsCount').textContent = `จะพิมพ์ ${matchedCount.toLocaleString('en-US')} จาก ${poolCount.toLocaleString('en-US')} รายการ${source}`;
+                qrPrintOptionsForm.querySelector('button[type="submit"]').disabled = matchedCount === 0;
+            };
+            qrFilterKeys.forEach((key) => {
+                qrPrintOptionsForm.elements[`qr_filter_${key}`].addEventListener('change', updateQrPrintCount);
             });
             printSelectedQrButton.addEventListener('click', () => {
-                const ids = [...document.querySelectorAll('.select-qr-product:checked')]
-                    .map((checkbox) => Number(checkbox.value));
-                openQrLabels(ids);
+                if (getQrPrintPool().length === 0) return;
+                qrPrintOptionsForm.reset();
+                updateQrPrintCount();
+                qrPrintOptionsDialog.showModal();
+            });
+            $('closeQrPrintOptionsDialog').onclick = () => qrPrintOptionsDialog.close();
+            $('cancelQrPrintOptionsBtn').onclick = () => qrPrintOptionsDialog.close();
+            qrPrintOptionsForm.addEventListener('submit', (event) => {
+                event.preventDefault();
+                pendingQrProductIds = getQrPrintIds();
+                if (pendingQrProductIds.length === 0) return;
+                const formData = new FormData(qrPrintOptionsForm);
+                const printSettings = {
+                    ...qrLabelSettings,
+                    label_size: formData.get('label_size'),
+                    qr_size_mm: Number(formData.get('qr_size_mm')),
+                    layout: formData.get('layout'),
+                    paper_size: formData.get('paper_size'),
+                    fields: formData.getAll('fields'),
+                    show_logo: formData.has('show_logo')
+                };
+                qrPrintOptionsDialog.close();
+                openQrLabels(pendingQrProductIds, printSettings);
             });
 
             document.querySelectorAll('.min-stock-form').forEach((form) => {
@@ -949,15 +1083,28 @@ foreach ($completeCatalog as $entry) {
                 });
             });
 
-            function openQrLabels(productIds) {
+            function openQrLabels(productIds, labelSettings = qrLabelSettings) {
                 const message = $('qrLabelMsg');
                 const labelList = $('qrLabelList');
                 const qrDialog = $('qrLabelDialog');
                 labelList.replaceChildren();
                 message.textContent = '';
-                qrDialog.dataset.labelSize = qrLabelSettings.label_size;
-                qrDialog.dataset.qrSize = String(qrLabelSettings.qr_size_mm);
-                document.documentElement.dataset.qrPaperSize = qrLabelSettings.paper_size;
+                qrDialog.dataset.labelSize = labelSettings.label_size;
+                qrDialog.dataset.qrSize = String(labelSettings.qr_size_mm);
+                document.documentElement.dataset.qrPaperSize = labelSettings.paper_size;
+                const printablePaper = {
+                    'A4': [194, 281],
+                    'A4-landscape': [281, 194],
+                    'A5': [136, 198],
+                    'Letter': [199.9, 263.4]
+                }[labelSettings.paper_size] || [194, 281];
+                const [labelWidthMm, labelHeightMm] = labelSettings.label_size.split('x').map(Number);
+                const labelGapMm = 4;
+                const labelColumns = Math.max(1, Math.floor((printablePaper[0] + labelGapMm) / (labelWidthMm + labelGapMm)));
+                const labelRows = Math.max(1, Math.floor((printablePaper[1] + labelGapMm) / (labelHeightMm + labelGapMm)));
+                const printRowHeightMm = (printablePaper[1] - (labelRows - 1) * labelGapMm) / labelRows - 0.5;
+                qrDialog.style.setProperty('--qr-label-columns', String(labelColumns));
+                qrDialog.style.setProperty('--qr-label-row-height', `${printRowHeightMm.toFixed(2)}mm`);
 
                 if (typeof window.QRCode !== 'function') {
                     message.textContent = 'โหลดตัวสร้าง QR ไม่สำเร็จ โปรดตรวจสอบอินเทอร์เน็ตแล้วรีเฟรชหน้า';
@@ -974,17 +1121,17 @@ foreach ($completeCatalog as $entry) {
 
                         const label = document.createElement('div');
                         label.className = 'qr-label';
-                        label.dataset.layout = qrLabelSettings.layout;
+                        label.dataset.layout = labelSettings.layout;
                         const info = document.createElement('div');
                         info.className = 'qr-label-info';
                         const logo = document.createElement('img');
                         logo.className = 'qr-label-logo';
                         logo.src = <?= json_encode(APP_PUBLIC_BASE . 'assets/studbolt-logo.png', JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>;
                         logo.alt = 'StudBolt';
-                        logo.hidden = !qrLabelSettings.show_logo;
+                        logo.hidden = !labelSettings.show_logo;
                         const sku = document.createElement('strong');
-                        sku.textContent = 'Part Number: ' + product.sku;
                         const catalog = product.catalog || {};
+                        sku.textContent = 'No.: ' + (catalog.excel_no || product.sku);
                         const formatDimension = (value) => value === null || value === undefined || value === '' ? '-' : `${value} mm`;
                         const availableDetails = {
                             size: ['Size', catalog.display_size || product.size_mm || '-'],
@@ -998,15 +1145,27 @@ foreach ($completeCatalog as $entry) {
                             jde: ['JDE', catalog.jde || product.jde || '-'],
                             location: ['Location', catalog.shelf_location || product.shelf_location || '-']
                         };
-                        const details = qrLabelSettings.fields.map((field) => {
+                        const details = labelSettings.fields.map((field) => {
                             const [label, value] = availableDetails[field];
                             const detail = document.createElement('span');
-                            detail.textContent = `${label}: ${value}`;
+                            detail.className = 'qr-label-detail';
+                            detail.dataset.qrField = field;
+                            const heading = document.createElement('b');
+                            heading.textContent = `${label}:`;
+                            detail.append(heading);
+                            if (field === 'coating' && catalog.coating_label) {
+                                const dot = document.createElement('span');
+                                dot.className = `qr-coating-dot ${catalog.coating_class || 'coating-other'}`;
+                                dot.setAttribute('aria-hidden', 'true');
+                                detail.append(dot, value);
+                            } else {
+                                detail.append(' ', value);
+                            }
                             return detail;
                         });
                         const code = document.createElement('div');
                         code.className = 'qr-code';
-                        code.classList.add(`qr-size-${qrLabelSettings.qr_size_mm}`);
+                        code.classList.add(`qr-size-${labelSettings.qr_size_mm}`);
                         code.setAttribute('aria-label', 'QR Code ของ ' + product.sku);
                         info.append(logo, sku, ...details);
                         label.append(info, code);
@@ -1015,12 +1174,15 @@ foreach ($completeCatalog as $entry) {
                             text: product.sku,
                             width: 240,
                             height: 240,
-                            colorDark: qrLabelSettings.color_dark,
-                            colorLight: qrLabelSettings.color_light,
+                            colorDark: labelSettings.color_dark,
+                            colorLight: labelSettings.color_light,
                             correctLevel: window.QRCode.CorrectLevel.M
                         });
                     });
                     $('qrLabelNote').textContent = 'QR นี้บันทึก SKU เพื่อใช้ค้นหาสินค้าในระบบ · ' + productIds.length.toLocaleString('en-US') + ' รายการ';
+                    qrDialog.dataset.printWidthMm = String((printablePaper[0] - (labelColumns - 1) * labelGapMm) / labelColumns);
+                    qrDialog.dataset.printHeightMm = String(printRowHeightMm);
+                    qrDialog.dataset.printLayout = labelSettings.layout;
                     $('qrLabelDialog').showModal();
                 } catch (error) {
                     labelList.replaceChildren();
@@ -1034,19 +1196,118 @@ foreach ($completeCatalog as $entry) {
                     openQrLabels([Number(button.dataset.qrId)]);
                 });
             });
-            document.addEventListener('DOMContentLoaded', () => {
-                if (products.length && typeof window.QRCode === 'function' && $('shelfQrCode')) {
-                    new window.QRCode($('shelfQrCode'), {
-                        text: products[0].sku,
-                        width: 150,
-                        height: 150,
-                        colorDark: '#102a43',
-                        colorLight: '#ffffff',
-                        correctLevel: window.QRCode.CorrectLevel.M
+            $('printQrLabelBtn').onclick = async () => {
+                const message = $('qrLabelMsg');
+                let materialMeasure;
+                try {
+                    await document.fonts.ready;
+                    const dialog = $('qrLabelDialog');
+                    const styles = getComputedStyle(dialog);
+                    const headingSize = parseFloat(styles.getPropertyValue('--qr-print-heading-size'));
+                    const detailSize = parseFloat(styles.getPropertyValue('--qr-print-detail-size'));
+                    // Match the printed label padding, borders, gap and QR width.
+                    const widthMm = Number(dialog.dataset.printWidthMm) - 4.5
+                        - (dialog.dataset.printLayout === 'horizontal' ? Number(dialog.dataset.qrSize) + 2 : 0);
+                    if (widthMm * 96 / 25.4 <= 4) {
+                        throw new Error('พื้นที่ข้อความบนฉลากไม่เพียงพอ กรุณาลดขนาด QR หรือเลือกฉลากที่ใหญ่ขึ้น');
+                    }
+                    const context = document.createElement('canvas').getContext('2d');
+                    if (!context) throw new Error('ไม่สามารถคำนวณขนาดข้อความบนฉลากได้');
+                    const fontFamily = getComputedStyle(dialog).fontFamily;
+                    const maxWidth = widthMm * 96 / 25.4 - 4;
+                    materialMeasure = document.createElement('div');
+                    Object.assign(materialMeasure.style, {
+                        position: 'fixed',
+                        left: '-10000px',
+                        top: '0',
+                        visibility: 'hidden',
+                        width: `${maxWidth}px`,
+                        fontFamily,
+                        fontWeight: '400',
+                        lineHeight: '1.1',
+                        whiteSpace: 'normal',
+                        overflowWrap: 'anywhere'
                     });
+                    document.body.append(materialMeasure);
+                    const materialLines = (name, value, size) => {
+                        const heading = document.createElement('b');
+                        heading.textContent = name;
+                        materialMeasure.replaceChildren(heading, ' ', value);
+                        materialMeasure.style.fontSize = `${size}pt`;
+                        const lineHeight = parseFloat(getComputedStyle(materialMeasure).lineHeight);
+                        return Math.round(materialMeasure.getBoundingClientRect().height / lineHeight);
+                    };
+                    let smallestFont = Infinity;
+                    const fitLine = (element, size, bold, normal = '', hasDot = false) => {
+                        const pixels = size * 96 / 72;
+                        context.font = `700 ${pixels}px ${fontFamily}`;
+                        const boldWidth = context.measureText(bold.replace(/\s+/g, ' ')).width;
+                        context.font = `400 ${pixels}px ${fontFamily}`;
+                        const normalWidth = context.measureText(normal.replace(/\s+/g, ' ')).width;
+                        const dotWidth = hasDot ? pixels * 1.95 : 0;
+                        const fittedSize = size * Math.min(1, maxWidth / (boldWidth + normalWidth + dotWidth));
+                        return { element, size: fittedSize, lineHeight: hasDot ? 1.6 : 1.1 };
+                    };
+                    dialog.querySelectorAll('.qr-label-info').forEach((info) => {
+                        const heading = info.querySelector(':scope > strong');
+                        const headingLine = fitLine(heading, headingSize, heading.textContent);
+                        const detailLines = [];
+                        info.querySelectorAll(':scope > .qr-label-detail').forEach((detail) => {
+                            const name = detail.querySelector('b').textContent;
+                            const value = detail.lastChild.textContent;
+                            if (detail.dataset.qrField === 'material') {
+                                let size = detailSize;
+                                if (materialLines(name, value, size) > 2) {
+                                    let low = 0;
+                                    let high = size;
+                                    for (let i = 0; i < 12; i++) {
+                                        const middle = (low + high) / 2;
+                                        if (materialLines(name, value, middle) <= 2) low = middle;
+                                        else high = middle;
+                                    }
+                                    size = Math.floor(low * 100) / 100;
+                                }
+                                detailLines.push({ element: detail, size, name, value });
+                                return;
+                            }
+                            const hasDot = Boolean(detail.querySelector('.qr-coating-dot'));
+                            detailLines.push(fitLine(detail, detailSize, name, hasDot ? value : ' ' + value, hasDot));
+                        });
+                        const commonDetailSize = detailLines.reduce((size, line) => Math.min(size, line.size), detailSize);
+                        detailLines.forEach((line) => {
+                            line.size = commonDetailSize;
+                            if (line.element.dataset.qrField === 'material') {
+                                line.lineHeight = 1.1 * materialLines(line.name, line.value, commonDetailSize);
+                            }
+                        });
+                        const lines = [headingLine, ...detailLines];
+                        const logoHeightMm = info.querySelector('.qr-label-logo').hidden ? 0 : 6;
+                        const gapsMm = (lines.length - 1 + (logoHeightMm ? 1 : 0)) * 0.6;
+                        const qrHeightMm = dialog.dataset.printLayout === 'vertical' ? Number(dialog.dataset.qrSize) + 2 : 0;
+                        const availableHeight = (Number(dialog.dataset.printHeightMm) - 4.5 - logoHeightMm - gapsMm - qrHeightMm) * 96 / 25.4;
+                        if (availableHeight <= 0) {
+                            throw new Error('พื้นที่ข้อความบนฉลากไม่เพียงพอ กรุณาลดขนาด QR หรือเลือกฉลากที่ใหญ่ขึ้น');
+                        }
+                        const textHeight = lines.reduce((total, line) => total + line.size * 96 / 72 * line.lineHeight, 0);
+                        const heightScale = Math.min(1, availableHeight / textHeight);
+                        lines.forEach((line) => {
+                            const fittedSize = line.size * heightScale;
+                            smallestFont = Math.min(smallestFont, fittedSize);
+                            line.element.style.setProperty('--qr-fitted-font-size', `${fittedSize.toFixed(2)}pt`);
+                        });
+                    });
+                    if (smallestFont < 7) {
+                        message.textContent = 'ข้อความบางรายการต้องย่อให้เล็กมากเพื่อให้พอดีฉลาก แนะนำให้ลดขนาด QR หรือเลือกฉลากที่ใหญ่ขึ้น';
+                    } else {
+                        message.textContent = '';
+                    }
+                    window.print();
+                } catch (error) {
+                    message.textContent = 'เตรียมฉลากสำหรับพิมพ์ไม่สำเร็จ: ' + error.message;
+                } finally {
+                    if (materialMeasure) materialMeasure.remove();
                 }
-            }, { once: true });
-            $('printQrLabelBtn').onclick = () => window.print();
+            };
             $('productForm').addEventListener('submit', async (e) => {
                 e.preventDefault();
                 const data = Object.fromEntries(new FormData(e.target).entries());

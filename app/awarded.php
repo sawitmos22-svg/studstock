@@ -69,6 +69,23 @@ function awardedDisplaySize(string $size): string
     return trim($dimensions[0]) . '" × ' . trim($dimensions[1]) . '"';
 }
 
+function awardedNormalizeCoating(string $coating, string $studMaterial): string
+{
+    if (preg_match('/ZINC.*PTFE|PTFE.*ZINC/i', $coating) === 1) {
+        return $coating;
+    }
+    if (preg_match('/PTFE/i', $coating) !== 1) {
+        return $coating;
+    }
+    if (preg_match('/A193\s*(?:GR\.?\s*)?B7\b/i', $studMaterial) === 1) {
+        return 'Xylan 1424 Blue';
+    }
+    if (preg_match('/A320\s*(?:GR\.?\s*)?L7\b/i', $studMaterial) === 1) {
+        return 'Xylan 1424 Black';
+    }
+    return $coating;
+}
+
 function awardedNutMaterial(array $cells, array $indexes): string
 {
     $material = awardedCellAt($cells, $indexes, 'nutmaterial');

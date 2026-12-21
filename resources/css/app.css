@@ -1,0 +1,261 @@
+/* StudBolt Stock - Tailwind CSS 4 + daisyUI 5 entry point.
+ * Build:  npm run build:css   (writes public/assets/app.css)
+ * The old public/assets/style.css and framework.css are kept on disk but no longer loaded. */
+
+@import "tailwindcss";
+@import "./qr-label.css";
+
+@plugin "daisyui" {
+    themes: false;
+}
+
+@plugin "daisyui/theme" {
+    name: "studbolt";
+    default: true;
+    prefersdark: false;
+    color-scheme: light;
+    --color-base-100: #ffffff;
+    --color-base-200: #f1f5fa;
+    --color-base-300: #dfe7f1;
+    --color-base-content: #152b43;
+    --color-primary: #1769e0;
+    --color-primary-content: #ffffff;
+    --color-secondary: #092b50;
+    --color-secondary-content: #eaf3ff;
+    --color-accent: #13a8c7;
+    --color-accent-content: #ffffff;
+    --color-neutral: #0a3b6c;
+    --color-neutral-content: #ffffff;
+    --color-info: #13a8c7;
+    --color-info-content: #ffffff;
+    --color-success: #07845d;
+    --color-success-content: #ffffff;
+    --color-warning: #e07b12;
+    --color-warning-content: #ffffff;
+    --color-error: #c53b42;
+    --color-error-content: #ffffff;
+    --radius-selector: 0.375rem;
+    --radius-field: 0.75rem;
+    --radius-box: 1.125rem;
+    --size-selector: 0.25rem;
+    --size-field: 0.25rem;
+    --border: 1px;
+    --depth: 0;
+    --noise: 0;
+}
+
+@source "../../app/views";
+@source "../../app/controllers";
+@source "../../index.php";
+@source "../../setup.php";
+
+@theme {
+    --font-sans: "Prompt", ui-sans-serif, system-ui, sans-serif;
+}
+
+@layer base {
+    html {
+        -webkit-tap-highlight-color: transparent;
+        -webkit-text-size-adjust: 100%;
+    }
+
+    body {
+        font-family: var(--font-sans);
+    }
+
+    /* 16px inputs stop iOS Safari from zooming the page on focus. */
+    @media (max-width: 1023px) {
+        input, select, textarea { font-size: 16px; }
+    }
+
+    [hidden] { display: none !important; }
+}
+
+/* ------------------------------------------------------------------ */
+/* Classes produced by JavaScript (scripts.php / accounts_scripts.php) */
+/* and shared view building blocks.                                    */
+/* ------------------------------------------------------------------ */
+@layer components {
+    /* Font Awesome icons rendered by $icon() in layout.php: size-N sets the box, this sets the glyph */
+    .fa-icon { display: inline-grid; place-items: center; line-height: 1; flex-shrink: 0; }
+    .fa-icon.size-4 { font-size: 0.85rem; }
+    .fa-icon.size-5 { font-size: 1.05rem; }
+    .fa-icon.size-6 { font-size: 1.3rem; }
+    .fa-icon.size-7 { font-size: 1.55rem; }
+    .fa-icon.size-8 { font-size: 1.85rem; }
+    .muted { @apply text-base-content/60; }
+    .eyebrow { @apply text-xs font-semibold tracking-[0.14em] text-primary uppercase; }
+    .subcell { @apply block text-xs text-base-content/55; }
+    .small-note { @apply text-sm text-base-content/70; }
+
+    /* Card used for every page section */
+    .panel { @apply rounded-box border border-base-300 bg-base-100 p-4 shadow-sm sm:p-6; }
+    .panel-head { @apply mb-4 flex flex-wrap items-start justify-between gap-3; }
+    .panel-head h2 { @apply text-lg font-bold sm:text-xl; }
+    .panel-head p { @apply mt-0.5 text-sm text-base-content/60; }
+    .modal-box .panel-head { @apply flex-nowrap; }
+
+    .page-head { @apply mb-4 flex flex-wrap items-end justify-between gap-3; }
+    .page-head h1 { @apply text-2xl font-bold leading-tight sm:text-3xl; }
+
+    .field-label { @apply mb-1.5 block text-sm font-semibold text-base-content/85; }
+
+    /* Search results in the scan screen */
+    .product-results { @apply mt-2 grid max-h-[46vh] gap-1.5 overflow-y-auto overscroll-contain; }
+    .product-results:empty { @apply hidden; }
+    .result-item { @apply flex min-h-14 w-full cursor-pointer items-center justify-between gap-3 rounded-field border border-base-300 bg-base-100 px-3.5 py-2.5 text-left transition hover:border-primary/40 hover:bg-primary/5 active:scale-[0.99]; }
+    .result-item b, .result-item > span:first-child > :first-child { @apply block text-sm font-semibold break-all; }
+    .result-item small { @apply block text-xs text-base-content/60; }
+    .result-item strong { @apply shrink-0 text-sm font-bold tabular-nums; }
+    .result-item .qty-low, .qty-low { @apply text-error; }
+
+    /* Product facts (inventory cards + selected product) */
+    .inventory-item-main { @apply grid min-w-0 gap-1.5; }
+    .inventory-item-size { @apply text-xl font-bold leading-tight; }
+    .inventory-item-material { @apply text-sm font-medium text-base-content/80; }
+    .inventory-item-tags { @apply flex flex-wrap gap-1.5; }
+    .inventory-item-short-description { @apply text-xs leading-relaxed text-base-content/60; }
+    .inventory-item-identifiers { @apply grid grid-cols-2 gap-2; }
+    .inventory-item-identifiers > div { @apply rounded-field bg-base-200 px-3 py-2; }
+    .inventory-item-identifiers small { @apply block text-[11px] text-base-content/55; }
+    .inventory-item-identifiers strong { @apply block text-sm break-all; }
+    .inventory-item-location { @apply text-xs text-base-content/60; }
+    .item-spec-tag { @apply inline-flex items-center rounded-md bg-base-200 px-2 py-0.5 text-xs font-medium text-base-content/75; }
+
+    .coating-tag { @apply inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-xs font-semibold; }
+    .coating-tag::before { content: ""; @apply size-2 rounded-full bg-current; }
+    .coating-tag.coating-blue { @apply bg-blue-100 text-blue-700; }
+    .coating-tag.coating-ptfe { @apply bg-violet-100 text-violet-700; }
+    .coating-tag.coating-black { @apply bg-slate-200 text-slate-700; }
+    .coating-tag.coating-green { @apply bg-green-100 text-green-700; }
+    .coating-tag.coating-pink { @apply bg-pink-100 text-pink-700; }
+    .coating-tag.coating-zinc { @apply bg-yellow-100 text-yellow-800; }
+    .coating-tag.coating-none { @apply bg-red-100 text-red-700; }
+    .coating-tag.coating-other { @apply bg-slate-100 text-slate-600; }
+    .coating-tag.coating-conflict { @apply bg-amber-100 text-amber-800; }
+
+    /* Selected product (filled by scripts.php) */
+    .selected-product { @apply flex flex-col gap-3 rounded-box border-2 border-dashed border-base-300 bg-base-200/60 p-4 sm:flex-row sm:items-start; }
+    .selected-product:has(.selected-item-details) { @apply border-solid border-primary/40 bg-primary/5; }
+    .selected-product .empty-state { @apply py-3 text-center text-sm text-base-content/55 sm:w-full; }
+    .selected-product .eyebrow { @apply mb-1 block break-all; }
+    .stock-number { @apply flex items-center justify-between gap-2 border-t border-base-300 pt-3 sm:min-w-36 sm:flex-col sm:items-end sm:justify-start sm:border-t-0 sm:border-l sm:pt-0 sm:pl-4; }
+    .stock-number.border-l { @apply border-l-0 sm:border-l; }
+    .stock-number small { @apply text-xs text-base-content/60; }
+    .stock-number strong { @apply text-3xl font-bold tabular-nums text-secondary; }
+
+    /* Low stock rows (also rebuilt live by scripts.php) */
+    .low-list { @apply grid gap-2; }
+    .low-item { @apply grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 rounded-field border border-base-300 bg-base-100 px-3 py-2.5; }
+    .low-item > div { @apply min-w-0; }
+    .low-item b { @apply block truncate text-sm; }
+    .low-item small { @apply block text-xs text-base-content/60; }
+    .low-item > strong { @apply text-sm tabular-nums; }
+    .low-item > .badge { @apply col-start-2 col-end-4 justify-self-start; }
+    .warning-icon { @apply grid size-8 place-items-center rounded-full bg-warning/15 font-bold text-warning; }
+
+    /* Camera */
+    .reader:empty { @apply hidden; }
+    .reader { @apply mt-3 overflow-hidden rounded-box bg-black; }
+    .reader video, .scan-video { @apply block max-h-[60vh] w-full object-cover; }
+
+    /* History / log tables → cards on phones */
+    .log-pagination { @apply mt-4 flex items-center justify-between gap-2 text-sm; }
+
+    .stock-request-actions { @apply flex flex-wrap gap-1.5; }
+}
+
+/* ------------------------------------------------------------------ */
+/* Dashboard: one task per screen                                      */
+/* ------------------------------------------------------------------ */
+body.page-dashboard[data-tab] .dash-section { display: none; }
+.dash-section, #lowStock { scroll-margin-top: 5rem; }
+body.page-dashboard[data-tab="home"] .dash-section[data-tab-home],
+body.page-dashboard[data-tab="issue"] .dash-section[data-tab-issue],
+body.page-dashboard[data-tab="inventory"] .dash-section[data-tab-inventory],
+body.page-dashboard[data-tab="history"] .dash-section[data-tab-history] { display: block; }
+body.page-dashboard[data-tab="home"] .dash-grid-home { display: grid; }
+
+/* Menu + dock: highlight the open tab */
+#appMenu a.is-active {
+    background: color-mix(in oklab, var(--color-primary) 85%, transparent);
+    color: var(--color-primary-content);
+}
+.dock > a.is-active:not(.dock-scan) { color: var(--color-primary); }
+.dock > a.is-active:not(.dock-scan)::after { background: var(--color-primary); }
+
+/* Transaction type buttons */
+.txn-type-option { @apply grid min-h-16 justify-items-center cursor-pointer content-center gap-0.5 rounded-box border-2 border-base-300 bg-base-100 px-2 py-2 text-center transition; }
+.txn-type-option b { @apply text-base leading-tight sm:text-lg; }
+.txn-type-option small { @apply text-[11px] leading-tight text-base-content/55; }
+.txn-type-option:focus-visible { @apply outline-3 outline-offset-2 outline-primary/40; }
+.txn-type-option.is-out.is-selected { @apply border-warning bg-warning/10 text-warning; }
+.txn-type-option.is-in.is-selected { @apply border-success bg-success/10 text-success; }
+.txn-type-option.is-adjust.is-selected { @apply border-primary bg-primary/10 text-primary; }
+.txn-form[data-txn-type="IN"] #txnSubmitBtn { @apply btn-success; }
+.txn-form[data-txn-type="ADJUST"] #txnSubmitBtn { @apply btn-secondary; }
+#txnMsg:not(:empty), #productLocationMsg:not(:empty) { @apply mt-3 rounded-field bg-info/10 px-3 py-2.5 text-sm font-medium text-secondary; }
+
+/* History rows become cards below lg */
+@media (max-width: 1023px) {
+    .card-table thead { display: none; }
+    .card-table, .card-table tbody { display: block; width: 100%; }
+    .card-table tbody tr {
+        position: relative;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 2px 12px;
+        margin-bottom: 10px;
+        border: 1px solid var(--color-base-300);
+        border-radius: var(--radius-box);
+        background: var(--color-base-100);
+        padding: 12px 14px;
+    }
+    .card-table tbody td { display: block; padding: 0; border: 0; font-size: 14px; }
+    .card-table tbody td[colspan] { grid-column: 1 / -1; text-align: center; }
+    .auto-label tbody tr { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+    .auto-label tbody td { display: block; text-align: right; overflow-wrap: anywhere; }
+    .auto-label tbody td::after { content: ""; display: block; clear: both; }
+    .auto-label tbody td[data-label]::before {
+        content: attr(data-label);
+        float: left;
+        margin-right: 12px;
+        font-size: 12px;
+        line-height: 1.6;
+        text-align: left;
+        color: color-mix(in oklab, var(--color-base-content) 55%, transparent);
+    }
+    .auto-label tbody td[data-label=""]::before { content: none; }
+    .auto-label tbody td:has(> input[type="checkbox"]) { text-align: left; }
+    .auto-label .stock-request-actions, .auto-label .account-actions { justify-content: flex-end; }
+
+    /* history table: columns counted from the end so the manager checkbox column does not shift them */
+    #historyTable tbody td:nth-last-child(5) { grid-column: 1; grid-row: 1; font-weight: 700; font-size: 15px; word-break: break-all; }
+    #historyTable tbody td:nth-last-child(6) { grid-column: 2; grid-row: 1; text-align: right; }
+    #historyTable tbody td:nth-last-child(4) { grid-column: 1; grid-row: 2; }
+    #historyTable tbody td:nth-last-child(4)::before { content: "จำนวน "; color: color-mix(in oklab, var(--color-base-content) 55%, transparent); }
+    #historyTable tbody td:nth-last-child(3) { grid-column: 2; grid-row: 2; text-align: right; }
+    #historyTable tbody td:nth-last-child(3)::before { content: "คงเหลือ "; color: color-mix(in oklab, var(--color-base-content) 55%, transparent); }
+    #historyTable tbody td:nth-last-child(7) { grid-column: 1; grid-row: 3; font-size: 12px; color: color-mix(in oklab, var(--color-base-content) 55%, transparent); }
+    #historyTable tbody td:nth-last-child(1) { grid-column: 2; grid-row: 3; text-align: right; font-size: 12px; }
+    #historyTable tbody td:nth-last-child(1):not(:empty)::before { content: "ใบงาน "; color: color-mix(in oklab, var(--color-base-content) 55%, transparent); }
+    #historyTable tbody td:nth-last-child(2) { grid-column: 1; grid-row: 4; font-size: 12px; color: color-mix(in oklab, var(--color-base-content) 55%, transparent); }
+    #historyTable tbody td:nth-last-child(2)::before { content: "โดย "; }
+    #historyTable tbody td:nth-last-child(2) .subcell { display: inline; margin-left: 4px; }
+    #historyTable tbody td:nth-last-child(8) { grid-column: 2; grid-row: 4; justify-self: end; }
+    #historyTable tbody td[colspan] { grid-row: auto; grid-column: 1 / -1; }
+}
+
+/* Laptop+: transaction submit is not sticky */
+@media (max-width: 1023px) {
+    .txn-submit-bar {
+        position: sticky;
+        bottom: calc(5.25rem + env(safe-area-inset-bottom));
+        z-index: 5;
+    }
+}
+
+@media print {
+    .drawer-side, .dock, header.navbar { display: none !important; }
+    #qrLabelDialog .modal-box { box-shadow: none !important; }
+}

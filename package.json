@@ -1,7 +1,8 @@
 {
   "private": true,
   "scripts": {
-    "build:css": "tailwindcss -i ./resources/css/tailwind.css -o ./public/assets/framework.css --minify"
+    "build:css": "tailwindcss -i ./resources/css/app.css -o ./public/assets/app.css --minify",
+    "build:css-legacy": "tailwindcss -i ./resources/css/tailwind.css -o ./public/assets/framework.css --minify"
   },
   "devDependencies": {
     "@tailwindcss/cli": "4.3.5",

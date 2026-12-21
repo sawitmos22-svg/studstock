@@ -4,9 +4,9 @@ declare(strict_types=1);
 function defaultQrLabelSettings(): array
 {
     return [
-        'qr_size_mm' => 30,
+        'qr_size_mm' => 20,
         'label_size' => '70x50',
-        'fields' => ['size', 'material', 'coating', 'location'],
+        'fields' => ['jde', 'size', 'material', 'coating', 'location'],
         'layout' => 'horizontal',
         'color_dark' => '#102a43',
         'color_light' => '#ffffff',
@@ -77,7 +77,7 @@ function normalizeQrLabelSettings($settings): array
     }
 
     $paperSize = $settings['paper_size'] ?? null;
-    if (!is_string($paperSize) || !in_array($paperSize, ['A4', 'A5', 'Letter'], true)) {
+    if (!is_string($paperSize) || !in_array($paperSize, ['A4', 'A4-landscape', 'A5', 'Letter'], true)) {
         throw new InvalidArgumentException('ขนาดกระดาษไม่ถูกต้อง');
     }
 
@@ -104,7 +104,11 @@ function loadQrLabelSettings(PDO $pdo): array
 
     try {
         $decodedSettings = json_decode((string) $storedSettings, true, 512, JSON_THROW_ON_ERROR);
-        return normalizeQrLabelSettings($decodedSettings);
+        $normalizedSettings = normalizeQrLabelSettings($decodedSettings);
+        if ($normalizedSettings['fields'] === ['size', 'material', 'coating', 'location']) {
+            $normalizedSettings['fields'] = defaultQrLabelSettings()['fields'];
+        }
+        return $normalizedSettings;
     } catch (JsonException | InvalidArgumentException $exception) {
         throw new RuntimeException('การตั้งค่าฉลาก QR ในฐานข้อมูลไม่ถูกต้อง กรุณาให้ผู้ดูแลระบบตรวจสอบ');
     }

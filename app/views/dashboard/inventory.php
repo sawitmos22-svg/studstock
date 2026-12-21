@@ -1,7 +1,7 @@
 <?php if (!defined('APP_BOOTSTRAPPED')) { http_response_code(404); exit; } ?>
 <?php if ($canViewStock): ?>
     <?php
-    $hiddenExcelDetailFields = ['no', 'no.', 'washer type / spec', 'washer qty', 'short description', 'ordered lot', 'ordered lot 1', 'ordered lot 2'];
+     $hiddenExcelDetailFields = ['no', 'no.', 'washer type / spec', 'washer qty', 'short description', 'ordered lot', 'ordered lot 1', 'ordered lot 2'];
     $preferredExcelDetailFields = [
         'jde', 'part number', 'size', 'stud material', 'coating', 'thread',
         'nut qty', 'nut material', 'diameter (in)', 'length (in)',
@@ -9,63 +9,65 @@
         'internal sku', 'review notes', 'source row', 'original description',
     ];
     ?>
-                <section id="inventory" class="panel card bg-base-100 shadow-sm border border-slate-200 rounded-2xl shadow-lg">
-                    <div class="panel-title grid gap-4 border-b border-slate-200 pb-4">
+                <section id="inventory" class="dash-section" data-tab-inventory aria-labelledby="inventoryTitle">
+                    <div class="page-head">
                         <div>
-                            <?php if ($awardedCatalogAvailable): ?>
-                                <h2>รายการสินค้า Stud Bolt ตาม Excel</h2>
-                                <p>ยอดคงเหลือและจุดเตือนมาจากสต๊อกในระบบ ไม่ใช่จำนวน PO · สี Coating ใช้แยกประเภทบนหน้าจอ ไม่ได้ระบุสีผิวจริง และแยกจากสีสถานะสต๊อก</p>
-                            <?php else: ?>
-                                <h2>รายการสินค้าในสต๊อก</h2>
-                                <p class="muted" role="status">ไม่พบไฟล์ Master CSV · กำลังแสดงเฉพาะสินค้าที่เพิ่มในฐานข้อมูล</p>
+                            <p class="eyebrow">สต๊อกสินค้า</p>
+                            <h1 id="inventoryTitle"><?= $awardedCatalogAvailable ? 'รายการ Stud Bolt' : 'รายการสินค้าในสต๊อก' ?></h1>
+                            <small id="stockLiveUpdated" class="text-xs text-base-content/55" aria-live="polite">กำลังเชื่อมข้อมูลสต๊อกล่าสุด...</small>
+                            <?php if (!$awardedCatalogAvailable): ?>
+                                <p class="text-sm text-warning" role="status">ไม่พบไฟล์ Master CSV · แสดงเฉพาะสินค้าที่เพิ่มในฐานข้อมูล</p>
                             <?php endif; ?>
-                            <small id="stockLiveUpdated" class="muted" aria-live="polite">กำลังเชื่อมข้อมูลสต๊อกล่าสุด...</small>
                         </div>
                         <?php if ($manager): ?>
                             <div class="inventory-header-actions flex flex-wrap items-center gap-2">
-                                <button class="btn btn-outline" id="printSelectedQrBtn" type="button" disabled>พิมพ์ QR ที่เลือก (0)</button>
-                                <button class="btn btn-error" id="clearStockBtn" type="button">ล้างยอดสต๊อกระบบ</button>
-                                <button class="btn btn-primary" id="newProductBtn" type="button">+ เพิ่มสินค้าในระบบ</button>
+                                <button class="btn btn-primary" id="newProductBtn" type="button"><?= $icon('plus') ?> เพิ่มสินค้า</button>
+                                <div class="dropdown dropdown-end">
+                                    <div tabindex="0" role="button" class="btn btn-outline"><i class="fa-solid fa-screwdriver-wrench" aria-hidden="true"></i> เครื่องมือ <i class="fa-solid fa-chevron-down text-xs" aria-hidden="true"></i></div>
+                                    <ul tabindex="0" class="dropdown-content menu z-20 mt-1 w-72 rounded-box border border-base-300 bg-base-100 p-2 shadow-lg">
+                                        <?php if ($awardedCatalogAvailable): ?>
+                                            <li><a href="?export=awarded_items"><?= $icon('download') ?> ส่งออกรายการ Excel</a></li>
+                                        <?php endif; ?>
+                                        <li><a href="?export=products"><?= $icon('download') ?> ส่งออกสินค้าสต๊อก (CSV)</a></li>
+                                        <li><button id="importProductsBtn" type="button"><?= $icon('upload') ?> นำเข้า / ซิงก์รายการ Excel</button></li>
+                                        <li class="menu-title">ล้างข้อมูล</li>
+                                        <li><button class="text-error" id="clearStockBtn" type="button"><?= $icon('alert') ?> ล้างยอดสต๊อกระบบ</button></li>
+                                    </ul>
+                                </div>
                             </div>
                         <?php endif; ?>
                     </div>
 
-                    <div class="table-tools flex flex-col gap-3">
-                        <form class="inventory-search flex w-full items-center gap-2" method="get" action="index.php">
-                            <input class="input input-bordered min-w-0 flex-1 rounded-xl px-4 text-base" id="inventorySearch" name="product_search" value="<?= h($productSearch) ?>" placeholder="ค้นหา Size, JDE, Part Number, Material, Coating..." aria-label="ค้นหาสินค้าทุกฟิลด์">
+                    <div class="panel">
+                        <form class="inventory-search flex w-full flex-wrap items-center gap-2" method="get" action="index.php#inventory">
+                            <label class="input min-w-0 flex-1 basis-64">
+                                <?= $icon('search', 'size-5 opacity-50') ?>
+                                <input class="grow" id="inventorySearch" name="product_search" type="search" value="<?= h($productSearch) ?>" placeholder="ค้นหา No., Size, JDE, Material, Coating" aria-label="ค้นหาสินค้าทุกฟิลด์">
+                            </label>
                             <?php foreach ($inventoryFilterQueryNames as $filterKey => $queryName): ?>
                                 <?php if ($inventoryFilters[$filterKey] !== ''): ?>
                                     <input type="hidden" name="<?= h($queryName) ?>" value="<?= h($inventoryFilters[$filterKey]) ?>">
                                 <?php endif; ?>
                             <?php endforeach; ?>
-                            <button class="btn btn-outline min-w-24 rounded-xl font-semibold" type="submit">ค้นหา</button>
+                            <button class="btn btn-secondary" type="submit">ค้นหา</button>
                             <button class="btn btn-outline inventory-filter-trigger" id="openInventoryFilterBtn" type="button" aria-haspopup="dialog" aria-controls="inventoryFilterDialog">
-                                ☷ ตัวกรอง<?= $inventoryActiveFilterCount > 0 ? ' (' . $inventoryActiveFilterCount . ')' : '' ?>
+                                <?= $icon('filter', 'size-4') ?> ตัวกรอง<?php if ($inventoryActiveFilterCount > 0): ?> <span class="badge badge-sm badge-primary"><?= $inventoryActiveFilterCount ?></span><?php endif; ?>
                             </button>
                         </form>
+
                         <?php if ($manager): ?>
-                            <div class="table-actions flex flex-wrap items-center gap-2 border-t border-slate-200 pt-3">
-                                <?php if ($awardedCatalogAvailable): ?>
-                                    <a class="btn btn-outline" href="?export=awarded_items">⇩ ส่งออกรายการ Excel</a>
-                                <?php endif; ?>
-                                <a class="btn btn-outline" href="?export=products">⇩ ส่งออกสินค้าสต๊อก</a>
-                                <button class="btn btn-outline" id="importProductsBtn" type="button">นำเข้า / ซิงก์รายการ Excel</button>
+                            <div class="mt-3 flex flex-wrap items-center gap-2 rounded-field bg-base-200 px-3 py-2 text-sm">
+                                <label class="flex cursor-pointer items-center gap-2">
+                                    <input id="selectAllQrProducts" class="checkbox checkbox-sm checkbox-primary" type="checkbox" aria-label="เลือกสินค้าทั้งหมดในหน้านี้สำหรับพิมพ์ QR">
+                                    <span>เลือกทั้งหน้า</span>
+                                </label>
+                                <button class="btn btn-ghost btn-xs" id="selectAllQrPagesBtn" type="button">เลือกทุกหน้าที่ค้นหา</button>
+                                <button class="btn btn-ghost btn-xs" id="clearQrSelectionBtn" type="button">ล้างที่เลือก</button>
+                                <button class="btn btn-primary btn-sm ml-auto" id="printSelectedQrBtn" type="button" disabled><?= $icon('printer', 'size-4') ?> พิมพ์ QR ที่เลือก (0)</button>
                             </div>
                         <?php endif; ?>
-                    </div>
 
-                    <div class="table-wrap overflow-auto rounded-xl border border-slate-200">
-                        <table class="table table-zebra stock-products-table awarded-items-table<?= $manager ? ' has-qr-selection' : '' ?>" id="stockTable">
-                            <thead>
-                                <tr>
-                                    <?php if ($manager): ?>
-                                        <th class="stock-qr-selection-column"><input id="selectAllQrProducts" type="checkbox" aria-label="เลือกสินค้าทั้งหมดในหน้านี้สำหรับพิมพ์ QR"></th>
-                                    <?php endif; ?>
-                                    <th class="stock-sku-column">สินค้า</th>
-                                    <th class="stock-inventory-column">สต๊อก</th>
-                                </tr>
-                            </thead>
-                            <tbody>
+                        <div class="mt-4 grid gap-3" id="stockTable" role="list">
                                 <?php foreach ($visibleAwardedItems as $rowIndex => $entry): ?>
                                     <?php
                                     $item = $entry['item'];
@@ -74,66 +76,49 @@
                                     $minQty = $product ? (int) $product['min_qty'] : null;
                                     $canPrintQr = $manager && $product;
                                     $detailsRowId = 'inventoryExcelDetails' . ($inventoryOffset + $rowIndex);
-                                    $inventoryColumnCount = 2 + ($manager ? 1 : 0);
                                     $partNumber = (string) $entry['part_number'];
                                     $unitLabel = $entry['unit_label'];
+                                    $stateClass = $product === null ? 'border-base-300' : ($qty <= 0 ? 'border-l-error' : ($minQty > 0 && $qty <= $minQty ? 'border-l-warning' : 'border-l-success'));
                                     ?>
-                                    <tr class="stock-product-row" <?= $product ? 'data-product-id="' . (int) $product['id'] . '"' : '' ?> data-diameter-mm="<?= h($entry['diameter_mm'] === null ? '' : (string) $entry['diameter_mm']) ?>" data-length-mm="<?= h($entry['length_mm'] === null ? '' : (string) $entry['length_mm']) ?>" data-short-description="<?= h($entry['short_description']) ?>" data-search="<?= h($entry['search_text']) ?>">
-                                        <?php if ($manager): ?>
-                                            <td class="stock-qr-selection-column">
-                                                <?php if ($canPrintQr): ?>
-                                                    <input class="select-qr-product" type="checkbox" value="<?= (int) $product['id'] ?>" aria-label="เลือกรหัส <?= h($entry['sku']) ?> เพื่อพิมพ์ QR">
-                                                <?php else: ?>
-                                                    <span class="muted">-</span>
-                                                <?php endif; ?>
-                                            </td>
-                                        <?php endif; ?>
-                                        <td class="stock-sku-column">
-                                            <div class="inventory-item-card flex items-start justify-between gap-3 rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
-                                                <div class="inventory-item-main">
-                                                    <strong class="inventory-item-size"><?= h($entry['display_size'] ?: '-') ?></strong>
-                                                    <span class="inventory-item-material"><?= h($entry['material_line'] ?: '-') ?></span>
-                                                    <div class="inventory-item-tags">
-                                                        <?php if ($entry['coating_label'] !== ''): ?>
-                                                            <span class="coating-tag <?= h($entry['coating_class']) ?>"><?= h($entry['coating_label']) ?></span>
-                                                        <?php endif; ?>
-                                                        <?php if ($entry['thread'] !== ''): ?>
-                                                            <span class="item-spec-tag"><?= h($entry['thread']) ?></span>
-                                                        <?php endif; ?>
-                                                        <?php if ($entry['nut_display'] !== ''): ?>
-                                                            <span class="item-spec-tag"><?= h($entry['nut_display']) ?></span>
-                                                        <?php endif; ?>
-                                                        <?php if ($entry['washer_display'] !== ''): ?>
-                                                            <span class="item-spec-tag"><?= h($entry['washer_display']) ?></span>
-                                                        <?php endif; ?>
-                                                    </div>
-                                                    <?php if ($entry['short_description'] !== ''): ?>
-                                                        <small class="inventory-item-short-description"><?= h($entry['short_description']) ?></small>
-                                                    <?php endif; ?>
-                                                    <div class="inventory-item-identifiers">
-                                                        <div class="inventory-item-jde"><small>JDE</small><strong><?= h($entry['jde'] ?: '-') ?></strong></div>
-                                                        <div class="inventory-item-part-number"><small>Part Number</small><strong><?= h($partNumber !== '' ? $partNumber : ($entry['sku'] ?: '-')) ?></strong></div>
-                                                    </div>
-                                                    <div class="inventory-item-location">ตำแหน่งคลัง: <strong><?= h($entry['shelf_location'] ?: '-') ?></strong></div>
+                                    <div role="listitem" class="stock-product-row group rounded-box border border-base-300 border-l-4 <?= $stateClass ?> bg-base-100 transition hover:shadow-md <?= $product ? 'cursor-pointer' : '' ?> [&.is-linked-product]:ring-2 [&.is-linked-product]:ring-primary" <?= $product ? 'data-product-id="' . (int) $product['id'] . '"' : '' ?> data-diameter-mm="<?= h($entry['diameter_mm'] === null ? '' : (string) $entry['diameter_mm']) ?>" data-length-mm="<?= h($entry['length_mm'] === null ? '' : (string) $entry['length_mm']) ?>" data-short-description="<?= h($entry['short_description']) ?>" data-search="<?= h($entry['search_text']) ?>">
+                                        <div class="flex gap-3 p-4">
+                                            <?php if ($canPrintQr): ?>
+                                                <div class="shrink-0 pt-1">
+                                                    <input class="select-qr-product checkbox checkbox-primary" type="checkbox" value="<?= (int) $product['id'] ?>" aria-label="เลือกรหัส <?= h($entry['sku']) ?> เพื่อพิมพ์ QR">
                                                 </div>
-                                                <div class="inventory-item-actions">
-                                                    <?php if ($manager && $product): ?>
-                                                        <a class="btn btn-outline btn-xs" href="index.php?page=product_edit&amp;id=<?= (int) $product['id'] ?>">แก้ไข</a>
-                                                        <button class="qr-link generate-qr-btn" type="button" data-qr-id="<?= (int) $product['id'] ?>">▦ QR</button>
+                                            <?php endif; ?>
+                                            <div class="flex min-w-0 flex-1 flex-col gap-3 sm:flex-row">
+                                            <div class="inventory-item-main min-w-0 flex-1">
+                                                <strong class="inventory-item-size"><?= h($entry['display_size'] ?: '-') ?></strong>
+                                                <span class="inventory-item-material"><?= h($entry['material_line'] ?: '-') ?></span>
+                                                <div class="inventory-item-tags">
+                                                    <?php if ($entry['coating_label'] !== ''): ?>
+                                                        <span class="coating-tag <?= h($entry['coating_class']) ?>"><?= h($entry['coating_label']) ?></span>
                                                     <?php endif; ?>
-                                                    <button class="inventory-excel-toggle" type="button" aria-expanded="false" aria-controls="<?= h($detailsRowId) ?>">รายละเอียด</button>
+                                                    <?php if ($entry['thread'] !== ''): ?>
+                                                        <span class="item-spec-tag"><?= h($entry['thread']) ?></span>
+                                                    <?php endif; ?>
+                                                    <?php if ($entry['nut_display'] !== ''): ?>
+                                                        <span class="item-spec-tag"><?= h($entry['nut_display']) ?></span>
+                                                    <?php endif; ?>
+                                                    <?php if ($entry['washer_display'] !== ''): ?>
+                                                        <span class="item-spec-tag"><?= h($entry['washer_display']) ?></span>
+                                                    <?php endif; ?>
+                                                </div>
+                                                <div class="flex flex-wrap gap-x-4 gap-y-0.5 text-xs text-base-content/60">
+                                                    <span>JDE <b class="text-base-content"><?= h($entry['jde'] ?: '-') ?></b></span>
+                                                    <span>No. <b class="text-base-content"><?= h($entry['excel_no'] !== '' ? $entry['excel_no'] : '-') ?></b></span>
+                                                    <span>ตำแหน่ง <b class="text-base-content"><?= h($entry['shelf_location'] ?: '-') ?></b></span>
                                                 </div>
                                             </div>
-                                        </td>
-                                        <td class="stock-inventory-column">
-                                            <div class="stock-inventory-summary">
-                                                <div>
-                                                    <span class="stock-inventory-label">คงเหลือ (<?= h($unitLabel) ?>)</span>
-                                                    <span data-stock-qty><?= $qty === null ? '<span class="muted">ยังไม่ซิงก์</span>' : '<strong>' . number_format($qty) . '</strong>' ?></span>
+                                            <div class="flex shrink-0 items-center justify-between gap-4 border-t border-base-300 pt-3 sm:w-48 sm:flex-col sm:items-end sm:justify-start sm:border-t-0 sm:border-l sm:pt-0 sm:pl-4">
+                                                <div class="sm:text-right">
+                                                    <small class="block text-xs text-base-content/55">คงเหลือ (<?= h($unitLabel) ?>)</small>
+                                                    <span data-stock-qty class="text-2xl font-bold tabular-nums text-secondary"><?= $qty === null ? '<span class="text-sm font-normal text-base-content/50">ยังไม่ซิงก์</span>' : '<strong>' . number_format($qty) . '</strong>' ?></span>
                                                 </div>
                                                 <div data-stock-status class="stock-inventory-status">
                                                     <?php if ($product === null): ?>
-                                                        <span class="badge badge-outline">ไม่มี SKU</span>
+                                                        <span class="badge badge-ghost">ไม่มี SKU</span>
                                                     <?php elseif ($qty <= 0): ?>
                                                         <span class="badge badge-error">หมดสต๊อก</span>
                                                     <?php elseif ($minQty > 0 && $qty <= $minQty): ?>
@@ -142,26 +127,35 @@
                                                         <span class="badge badge-success">ปกติ</span>
                                                     <?php endif; ?>
                                                 </div>
+                                                <div class="text-xs text-base-content/60 sm:text-right">
+                                                    <span class="mr-1">จุดเตือน</span>
+                                                    <?php if ($manager && $product): ?>
+                                                        <form class="min-stock-form join mt-1" data-product-id="<?= (int) $product['id'] ?>">
+                                                            <input type="hidden" name="csrf_token" value="<?= h($csrfToken) ?>">
+                                                            <input class="input input-sm join-item w-20" name="min_qty" type="number" min="0" inputmode="numeric" value="<?= $minQty ?>" aria-label="จุดเตือน <?= h($entry['sku']) ?>">
+                                                            <button class="btn btn-sm join-item" type="submit">บันทึก</button>
+                                                        </form>
+                                                    <?php elseif ($minQty === null): ?>
+                                                        <b>-</b>
+                                                    <?php else: ?>
+                                                        <b class="text-base-content"><?= number_format($minQty) ?></b>
+                                                    <?php endif; ?>
+                                                </div>
                                             </div>
-                                            <div class="stock-inventory-min">
-                                                <span class="stock-inventory-label">จุดเตือน</span>
+                                            </div>
+                                        </div>
+                                        <div class="flex flex-wrap items-center gap-2 border-t border-base-300 px-4 py-2">
+                                            <button class="inventory-excel-toggle btn btn-ghost btn-sm" type="button" aria-expanded="false" aria-controls="<?= h($detailsRowId) ?>">รายละเอียด</button>
                                             <?php if ($manager && $product): ?>
-                                                <form class="min-stock-form" data-product-id="<?= (int) $product['id'] ?>">
-                                                    <input type="hidden" name="csrf_token" value="<?= h($csrfToken) ?>">
-                                                    <input class="input input-bordered input-xs" name="min_qty" type="number" min="0" value="<?= $minQty ?>" aria-label="จุดเตือน <?= h($entry['sku']) ?>">
-                                                    <button class="btn btn-outline btn-xs" type="submit">บันทึก</button>
-                                                </form>
-                                            <?php elseif ($minQty === null): ?>
-                                                <span class="muted">-</span>
-                                            <?php else: ?>
-                                                <?= number_format($minQty) ?>
+                                                <button class="generate-qr-btn btn btn-ghost btn-sm" type="button" data-qr-id="<?= (int) $product['id'] ?>"><?= $icon('qr', 'size-4') ?> QR</button>
+                                                <a class="btn btn-ghost btn-sm" href="index.php?page=product_edit&amp;id=<?= (int) $product['id'] ?>"><?= $icon('edit', 'size-4') ?> แก้ไข</a>
                                             <?php endif; ?>
-                                            </div>
-                                        </td>
-                                    </tr>
-                                    <tr class="inventory-excel-details-row" id="<?= h($detailsRowId) ?>" hidden>
-                                        <td colspan="<?= $inventoryColumnCount ?>">
-                                            <dl class="inventory-excel-grid">
+                                            <?php if ($product): ?>
+                                                <span class="ml-auto hidden text-xs text-primary sm:inline">แตะการ์ดเพื่อทำรายการ <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></span>
+                                            <?php endif; ?>
+                                        </div>
+                                        <div class="inventory-excel-details-row border-t border-base-300 bg-base-200/60 px-4 py-3" id="<?= h($detailsRowId) ?>" hidden>
+                                            <dl class="inventory-excel-grid grid grid-cols-2 gap-x-4 gap-y-2 text-sm sm:grid-cols-3 lg:grid-cols-4">
                                                 <?php
                                                 $excelDetailColumns = [];
                                                 foreach ($awardedHeaders as $index => $header) {
@@ -185,99 +179,70 @@
                                                     $headerLabel = trim($header);
                                                     $value = (string) ($item[$index] ?? '');
                                                     ?>
-                                                    <div>
-                                                        <dt><?= h($headerLabel === 'Unit of Measure' ? 'UOM' : $headerLabel) ?></dt>
-                                                        <dd><?= $value !== '' ? nl2br(h($value)) : '<span class="muted">-</span>' ?></dd>
+                                                    <div class="min-w-0">
+                                                        <dt class="text-xs text-base-content/55"><?= h($headerLabel === 'Unit of Measure' ? 'UOM' : $headerLabel) ?></dt>
+                                                        <dd class="font-medium break-words"><?= $value !== '' ? nl2br(h($value)) : '<span class="muted">-</span>' ?></dd>
                                                     </div>
                                                 <?php endforeach; ?>
                                             </dl>
-                                        </td>
-                                    </tr>
+                                        </div>
+                                    </div>
                                 <?php endforeach; ?>
                                 <?php if (!$visibleAwardedItems): ?>
-                                    <tr>
-                                        <td colspan="<?= 2 + ($manager ? 1 : 0) ?>" class="muted">ไม่พบสินค้า</td>
-                                    </tr>
+                                    <p class="rounded-box border border-dashed border-base-300 p-8 text-center text-base-content/55">ไม่พบสินค้า</p>
                                 <?php endif; ?>
-                            </tbody>
-                        </table>
-                    </div>
-                    <div class="inventory-pagination">
-                        <p class="inventory-result-count">แสดง <?= number_format($inventoryStart) ?>–<?= number_format($inventoryEnd) ?> จาก <?= number_format($inventoryTotal) ?> รายการ (รวม Master Excel และสินค้าในระบบ)</p>
-                        <?php if ($inventoryPages > 1): ?>
-                            <nav aria-label="หน้ารายการสินค้า">
-                                <?php if ($inventoryPage > 1): ?>
-                                    <?php $previousInventoryQuery = $inventoryQueryParams; $previousInventoryQuery['inventory_page'] = $inventoryPage - 1; ?>
-                                    <a class="btn btn-outline btn-sm" href="index.php?<?= h(http_build_query($previousInventoryQuery)) ?>#inventory">‹ ก่อนหน้า</a>
-                                <?php endif; ?>
-                                <span>หน้า <?= number_format($inventoryPage) ?> จาก <?= number_format($inventoryPages) ?></span>
-                                <?php if ($inventoryPage < $inventoryPages): ?>
-                                    <?php $nextInventoryQuery = $inventoryQueryParams; $nextInventoryQuery['inventory_page'] = $inventoryPage + 1; ?>
-                                    <a class="btn btn-outline btn-sm" href="index.php?<?= h(http_build_query($nextInventoryQuery)) ?>#inventory">ถัดไป ›</a>
-                                <?php endif; ?>
-                            </nav>
-                        <?php endif; ?>
-                    </div>
-                </section>
-
-                <aside id="stockAside" class="stock-aside">
-                <section id="lowStock" class="panel card bg-base-100 shadow-sm">
-                    <div class="panel-title">
-                        <div>
-                            <h2>แจ้งเตือนสินค้าใกล้หมด</h2>
-                            <p>แจ้งสินค้าที่ถึงจุดเตือน รวมถึงสินค้าหมดสต๊อกที่ยังไม่ได้ตั้งจุดเตือน</p>
                         </div>
-                        <span id="lowStockCount" class="badge badge-warning badge-outline"><?= count($low) ?> รายการ</span>
-                    </div>
 
-                    <div id="lowStockList" class="low-list">
-                        <?php if (!$low): ?>
-                            <p class="muted">ไม่มีสินค้าใกล้หมดในขณะนี้</p>
-                        <?php else: ?>
-                            <?php foreach ($low as $p): ?>
-                                <div class="low-item">
-                                    <span class="warning-icon">!</span>
-                                    <div>
-                                        <b><?= h($p['sku']) ?></b>
-                                        <small><?= h($p['size_mm']) ?> · <?= h($p['grade']) ?></small>
-                                    </div>
-                                    <strong><?= number_format($p['qty']) ?> ชิ้น</strong>
-                                    <?php if ((int) $p['min_qty'] > 0): ?>
-                                        <span class="badge badge-warning badge-outline">ขั้นต่ำ <?= number_format($p['min_qty']) ?></span>
-                                    <?php else: ?>
-                                        <span class="badge badge-error badge-outline">ยังไม่ตั้งจุดเตือน</span>
+                        <div class="inventory-pagination mt-4 flex flex-col items-center justify-between gap-2 text-sm sm:flex-row">
+                            <p class="inventory-result-count text-base-content/60">แสดง <?= number_format($inventoryStart) ?>–<?= number_format($inventoryEnd) ?> จาก <?= number_format($inventoryTotal) ?> รายการ</p>
+                            <?php if ($inventoryPages > 1): ?>
+                                <nav class="join" aria-label="หน้ารายการสินค้า">
+                                    <?php if ($inventoryPage > 1): ?>
+                                        <?php $previousInventoryQuery = $inventoryQueryParams; $previousInventoryQuery['inventory_page'] = $inventoryPage - 1; ?>
+                                        <a class="btn join-item" href="index.php?<?= h(http_build_query($previousInventoryQuery)) ?>#inventory"><i class="fa-solid fa-chevron-left" aria-hidden="true"></i> ก่อนหน้า</a>
                                     <?php endif; ?>
-                                </div>
-                            <?php endforeach; ?>
-                        <?php endif; ?>
+                                    <span class="btn join-item pointer-events-none btn-ghost">หน้า <?= number_format($inventoryPage) ?> / <?= number_format($inventoryPages) ?></span>
+                                    <?php if ($inventoryPage < $inventoryPages): ?>
+                                        <?php $nextInventoryQuery = $inventoryQueryParams; $nextInventoryQuery['inventory_page'] = $inventoryPage + 1; ?>
+                                        <a class="btn join-item" href="index.php?<?= h(http_build_query($nextInventoryQuery)) ?>#inventory">ถัดไป <i class="fa-solid fa-chevron-right" aria-hidden="true"></i></a>
+                                    <?php endif; ?>
+                                </nav>
+                            <?php endif; ?>
+                        </div>
                     </div>
                 </section>
 
-                <?php if ($manager): ?>
-                <?php $sampleQr = $products[0] ?? null; ?>
-                <section id="qrShelfCard" class="qr-shelf-card card bg-base-100 shadow-sm">
-                    <div class="qr-shelf-heading">
-                        <div class="qr-shelf-mark">▦</div>
-                        <div>
-                            <h2>ตัวอย่างป้าย QR Code สินค้า</h2>
-                            <p>QR เก็บ SKU เดียวกับช่องค้นหาและรายการสต๊อก</p>
-                        </div>
-                    </div>
-                    <?php if ($sampleQr): ?>
-                        <div class="qr-shelf-label">
-                            <div class="qr-shelf-product">
-                                <b><?= h($sampleQr['sku']) ?></b>
-                                <span><?= h($sampleQr['size_mm']) ?> · <?= h($sampleQr['grade']) ?></span>
-                                <span><?= h($sampleQr['description'] ?: $sampleQr['standard_name']) ?></span>
-                                <small>รหัสนี้ใช้ค้นหาและบันทึกสต๊อก</small>
+                <aside id="stockAside" class="dash-section mt-4" data-tab-home>
+                    <section id="lowStock" class="panel">
+                        <div class="panel-head">
+                            <div>
+                                <h2>สินค้าใกล้หมด</h2>
+                                <p>ถึงจุดเตือน หรือหมดสต๊อกแต่ยังไม่ได้ตั้งจุดเตือน</p>
                             </div>
-                            <div id="shelfQrCode" class="shelf-qr-code" aria-label="QR Code ตัวอย่าง"></div>
+                            <span id="lowStockCount" class="badge badge-warning badge-soft"><?= count($low) ?> รายการ</span>
                         </div>
-                        <button class="btn btn-outline full generate-qr-btn" type="button" data-qr-id="<?= (int) $sampleQr['id'] ?>">สร้าง / พิมพ์ฉลาก</button>
-                    <?php else: ?>
-                        <p class="muted">ยังไม่มีสินค้าในรายการสำหรับสร้าง QR</p>
-                    <?php endif; ?>
-                </section>
-                <?php endif; ?>
+
+                        <div id="lowStockList" class="low-list">
+                            <?php if (!$low): ?>
+                                <p class="muted">ไม่มีสินค้าใกล้หมดในขณะนี้</p>
+                            <?php else: ?>
+                                <?php foreach ($low as $p): ?>
+                                    <div class="low-item">
+                                        <span class="warning-icon"><i class="fa-solid fa-triangle-exclamation text-sm" aria-hidden="true"></i></span>
+                                        <div>
+                                            <b><?= h($p['sku']) ?></b>
+                                            <small><?= h($p['size_mm']) ?> · <?= h($p['grade']) ?></small>
+                                        </div>
+                                        <strong><?= number_format($p['qty']) ?> ชิ้น</strong>
+                                        <?php if ((int) $p['min_qty'] > 0): ?>
+                                            <span class="badge badge-warning badge-outline">ขั้นต่ำ <?= number_format($p['min_qty']) ?></span>
+                                        <?php else: ?>
+                                            <span class="badge badge-error badge-outline">ยังไม่ตั้งจุดเตือน</span>
+                                        <?php endif; ?>
+                                    </div>
+                                <?php endforeach; ?>
+                            <?php endif; ?>
+                        </div>
+                    </section>
                 </aside>
             <?php endif; ?>

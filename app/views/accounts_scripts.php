@@ -79,7 +79,10 @@
                     button.type = 'button';
                     button.dataset.requestId = request.id;
                     button.dataset.decision = decision;
-                    button.textContent = label;
+                    const glyph = document.createElement('i');
+                    glyph.className = decision === 'approve' ? 'fa-solid fa-check' : 'fa-solid fa-xmark';
+                    glyph.setAttribute('aria-hidden', 'true');
+                    button.append(glyph, ' ' + label);
                     actionGroup.append(button);
                 }
                 actions.append(actionGroup);
