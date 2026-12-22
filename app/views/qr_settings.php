@@ -112,7 +112,7 @@
             </div>
             <div class="qr-settings-actions mt-4 flex flex-col-reverse gap-2 sm:flex-row sm:items-center">
                 <button class="btn btn-ghost" id="qrSettingsResetBtn" type="button"><i class="fa-solid fa-rotate-left" aria-hidden="true"></i> คืนค่าเริ่มต้น</button>
-                <span id="qrSettingsMessage" class="flex-1 text-sm font-medium text-secondary sm:text-center" role="status" aria-live="polite"></span>
+                <span id="qrSettingsMessage" class="flex-1 text-sm font-medium text-heading sm:text-center" role="status" aria-live="polite"></span>
                 <button class="btn btn-primary" type="submit"><i class="fa-solid fa-floppy-disk" aria-hidden="true"></i> บันทึกและใช้ร่วมกันทั้งระบบ</button>
             </div>
         </form>

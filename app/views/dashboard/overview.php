@@ -9,11 +9,11 @@
                 </div>
 
                 <div class="grid gap-3 lg:grid-cols-3">
-                    <a href="index.php#issue" data-nav-tab="issue" data-nav-scan class="group flex min-h-24 items-center gap-4 rounded-box bg-gradient-to-br from-neutral to-primary p-5 text-primary-content shadow-lg shadow-primary/20 transition active:scale-[0.99] lg:col-span-2">
-                        <span class="grid size-14 shrink-0 place-items-center rounded-2xl bg-white/15"><?= $icon('scan', 'size-8') ?></span>
+                    <a href="index.php#issue" data-nav-tab="issue" data-nav-scan class="scan-tile group flex min-h-24 items-center gap-4 rounded-box bg-gradient-to-br from-neutral to-primary p-5 text-primary-content shadow-lg shadow-primary/20 transition active:scale-[0.99] lg:col-span-2">
+                        <span class="grid size-14 shrink-0 place-items-center rounded-2xl bg-primary-content/15"><?= $icon('scan', 'size-8') ?></span>
                         <span class="min-w-0">
                             <b class="block text-xl">สแกน QR <?= $canViewStock ? 'เพื่อทำรายการ' : 'เพื่อเบิกสินค้า' ?></b>
-                            <small class="text-sm text-white/75">เปิดกล้องแล้วส่องที่ฉลากสินค้า ระบบจะเลือกสินค้าให้ทันที</small>
+                            <small class="text-sm text-primary-content/75">เปิดกล้องแล้วส่องที่ฉลากสินค้า ระบบจะเลือกสินค้าให้ทันที</small>
                         </span>
                         <span class="ml-auto hidden text-2xl transition group-hover:translate-x-1 sm:block" aria-hidden="true"><i class="fa-solid fa-arrow-right" aria-hidden="true"></i></span>
                     </a>
@@ -52,12 +52,12 @@
                     <div class="stats stats-vertical mt-3 w-full border border-base-300 bg-base-100 sm:stats-horizontal">
                         <div class="stat">
                             <div class="stat-title">SKU ทั้งหมด</div>
-                            <div class="stat-value text-2xl text-secondary sm:text-3xl" data-live-stat="skus"><?= number_format($totals['skus']) ?></div>
+                            <div class="stat-value text-2xl text-heading sm:text-3xl" data-live-stat="skus"><?= number_format($totals['skus']) ?></div>
                             <div class="stat-desc whitespace-normal">Master <?= number_format(count($awardedItems)) ?> รายการ · <?= number_format($masterItemsWithoutSku) ?> ไม่มี Part Number/JDE</div>
                         </div>
                         <div class="stat">
                             <div class="stat-title">จำนวนคงเหลือรวม</div>
-                            <div class="stat-value text-2xl text-secondary sm:text-3xl" data-live-stat="pieces"><?= number_format($totals['pieces']) ?></div>
+                            <div class="stat-value text-2xl text-heading sm:text-3xl" data-live-stat="pieces"><?= number_format($totals['pieces']) ?></div>
                             <div class="stat-desc">ชิ้น รวมทุก SKU</div>
                         </div>
                         <div class="stat">
@@ -67,7 +67,7 @@
                         </div>
                         <div class="stat">
                             <div class="stat-title">รายการทั้งหมด</div>
-                            <div class="stat-value text-2xl text-secondary sm:text-3xl" id="transactionTotalCount"><?= number_format($transactionTotal) ?></div>
+                            <div class="stat-value text-2xl text-heading sm:text-3xl" id="transactionTotalCount"><?= number_format($transactionTotal) ?></div>
                             <div class="stat-desc">รับเข้า เบิกออก ปรับยอด</div>
                         </div>
                     </div>

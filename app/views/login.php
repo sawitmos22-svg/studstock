@@ -11,12 +11,13 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap">
     <link rel="stylesheet" href="<?= h(APP_PUBLIC_BASE) ?>assets/vendor/fontawesome/css/all.min.css?v=7.3.1">
     <link rel="stylesheet" href="<?= h(APP_PUBLIC_BASE) ?>assets/app.css?v=<?= (int) filemtime(__DIR__ . '/../../public/assets/app.css') ?>">
+    <script src="<?= h(APP_PUBLIC_BASE) ?>assets/theme.js?v=<?= (int) filemtime(__DIR__ . '/../../public/assets/theme.js') ?>"></script>
 </head>
-<body class="page-login min-h-dvh bg-secondary lg:bg-base-200">
+<body class="page-login min-h-dvh bg-shell lg:bg-base-200">
     <main class="grid min-h-dvh grid-rows-[auto_1fr] lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:grid-rows-1">
 
         <!-- Brand panel: compact header on mobile, full left half on desktop -->
-        <section class="login-hero relative overflow-hidden bg-secondary text-white">
+        <section class="login-hero relative overflow-hidden bg-shell text-shell-content">
             <div class="login-hero-pattern pointer-events-none absolute inset-0" aria-hidden="true"></div>
             <div class="pointer-events-none absolute -right-24 -top-24 size-72 rounded-full bg-primary/40 blur-3xl" aria-hidden="true"></div>
             <div class="pointer-events-none absolute -bottom-32 -left-20 hidden size-96 rounded-full bg-accent/25 blur-3xl lg:block" aria-hidden="true"></div>
@@ -26,31 +27,31 @@
                     <img class="size-12 rounded-xl bg-white object-contain p-1 shadow-lg lg:size-14" src="<?= h(APP_PUBLIC_BASE) ?>assets/studbolt-logo.png" alt="KNT">
                     <div class="leading-tight">
                         <p class="text-lg font-bold lg:text-xl">StudBolt <span class="text-accent">Stock</span></p>
-                        <p class="text-xs text-white/60 lg:text-sm">ระบบจัดการคลังสินค้า Stud Bolt</p>
+                        <p class="text-xs text-shell-content/60 lg:text-sm">ระบบจัดการคลังสินค้า Stud Bolt</p>
                     </div>
                 </div>
 
                 <div class="mt-8 lg:my-auto lg:max-w-md">
                     <h1 class="text-2xl font-bold leading-snug lg:text-4xl">ทุกชิ้นในคลัง<br class="hidden lg:block"> อยู่ในมือคุณ</h1>
-                    <p class="mt-2 text-sm text-white/70 lg:mt-4 lg:text-base">สแกน เบิก และรับเข้าสินค้าได้จากมือถือ ยอดคงเหลืออัปเดตทันที</p>
+                    <p class="mt-2 text-sm text-shell-content/70 lg:mt-4 lg:text-base">สแกน เบิก และรับเข้าสินค้าได้จากมือถือ ยอดคงเหลืออัปเดตทันที</p>
 
                     <ul class="mt-10 hidden gap-5 lg:grid">
                         <li class="flex items-start gap-4">
-                            <span class="grid size-11 shrink-0 place-items-center rounded-xl bg-white/10 text-accent ring-1 ring-white/15"><i class="fa-solid fa-qrcode text-lg" aria-hidden="true"></i></span>
-                            <span><b class="block font-semibold">สแกน QR หาสินค้า</b><span class="text-sm text-white/60">ส่องกล้องที่ฉลาก ระบบเปิดรายการให้ทันที</span></span>
+                            <span class="grid size-11 shrink-0 place-items-center rounded-xl bg-shell-content/10 text-accent ring-1 ring-shell-content/15"><i class="fa-solid fa-qrcode text-lg" aria-hidden="true"></i></span>
+                            <span><b class="block font-semibold">สแกน QR หาสินค้า</b><span class="text-sm text-shell-content/60">ส่องกล้องที่ฉลาก ระบบเปิดรายการให้ทันที</span></span>
                         </li>
                         <li class="flex items-start gap-4">
-                            <span class="grid size-11 shrink-0 place-items-center rounded-xl bg-white/10 text-accent ring-1 ring-white/15"><i class="fa-solid fa-arrow-right-arrow-left text-lg" aria-hidden="true"></i></span>
-                            <span><b class="block font-semibold">เบิก รับเข้า ปรับยอด</b><span class="text-sm text-white/60">จบในไม่กี่แตะ พร้อมเลขที่ใบงาน</span></span>
+                            <span class="grid size-11 shrink-0 place-items-center rounded-xl bg-shell-content/10 text-accent ring-1 ring-shell-content/15"><i class="fa-solid fa-arrow-right-arrow-left text-lg" aria-hidden="true"></i></span>
+                            <span><b class="block font-semibold">เบิก รับเข้า ปรับยอด</b><span class="text-sm text-shell-content/60">จบในไม่กี่แตะ พร้อมเลขที่ใบงาน</span></span>
                         </li>
                         <li class="flex items-start gap-4">
-                            <span class="grid size-11 shrink-0 place-items-center rounded-xl bg-white/10 text-accent ring-1 ring-white/15"><i class="fa-solid fa-clipboard-check text-lg" aria-hidden="true"></i></span>
-                            <span><b class="block font-semibold">ผู้จัดการอนุมัติคำขอ</b><span class="text-sm text-white/60">ทุกการเคลื่อนไหวมีประวัติย้อนหลัง</span></span>
+                            <span class="grid size-11 shrink-0 place-items-center rounded-xl bg-shell-content/10 text-accent ring-1 ring-shell-content/15"><i class="fa-solid fa-clipboard-check text-lg" aria-hidden="true"></i></span>
+                            <span><b class="block font-semibold">ผู้จัดการอนุมัติคำขอ</b><span class="text-sm text-shell-content/60">ทุกการเคลื่อนไหวมีประวัติย้อนหลัง</span></span>
                         </li>
                     </ul>
                 </div>
 
-                <p class="mt-10 hidden text-xs text-white/40 lg:block">© <?= date('Y') ?> KNT · StudBolt Stock</p>
+                <p class="mt-10 hidden text-xs text-shell-content/40 lg:block">© <?= date('Y') ?> KNT · StudBolt Stock</p>
             </div>
         </section>
 
@@ -59,7 +60,7 @@
             <div class="w-full max-w-sm lg:rounded-2xl lg:bg-base-100 lg:p-10 lg:shadow-xl lg:ring-1 lg:ring-base-300/70">
                 <div class="mb-6">
                     <p class="text-sm font-medium text-primary">ยินดีต้อนรับกลับมา</p>
-                    <h2 class="mt-1 text-2xl font-bold text-secondary">เข้าสู่ระบบ</h2>
+                    <h2 class="mt-1 text-2xl font-bold text-heading">เข้าสู่ระบบ</h2>
                     <p class="mt-1 text-sm text-base-content/60">ใช้ชื่อผู้ใช้และรหัสผ่านที่ได้รับจากผู้จัดการ</p>
                 </div>
 

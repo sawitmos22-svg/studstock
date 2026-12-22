@@ -5,8 +5,11 @@
 @import "tailwindcss";
 @import "./qr-label.css";
 
+/* "studbolt" (below) is the default. The built-in themes are picked by the user, see app/views/theme_picker.php. */
 @plugin "daisyui" {
-    themes: false;
+    themes: light, dark, cupcake, bumblebee, emerald, corporate, synthwave, retro, cyberpunk, valentine,
+        halloween, garden, forest, aqua, lofi, pastel, fantasy, wireframe, black, luxury, dracula, cmyk,
+        autumn, business, acid, lemonade, night, coffee, winter, dim, nord, sunset, caramellatte, abyss, silk;
 }
 
 @plugin "daisyui/theme" {
@@ -51,6 +54,35 @@
 
 @theme {
     --font-sans: "Prompt", ui-sans-serif, system-ui, sans-serif;
+}
+
+/* Sidebar, phone header and headings. The company theme uses its navy "secondary" colour;
+ * in the built-in themes "secondary" is often pink or orange, so they use neutral instead. */
+@theme inline {
+    --color-shell: var(--shell);
+    --color-shell-content: var(--shell-content);
+    --color-shell-accent: var(--shell-accent);
+    --color-heading: var(--heading);
+}
+
+@layer base {
+    [data-theme] {
+        --shell: var(--color-neutral);
+        --shell-content: var(--color-neutral-content);
+        --shell-accent: var(--color-neutral-content);
+        --shell-active: color-mix(in oklab, var(--color-neutral-content) 20%, transparent);
+        --shell-active-content: var(--color-neutral-content);
+        --heading: var(--color-base-content);
+    }
+
+    [data-theme="studbolt"] {
+        --shell: var(--color-secondary);
+        --shell-content: #ffffff;
+        --shell-accent: var(--color-sky-300);
+        --shell-active: color-mix(in oklab, var(--color-primary) 85%, transparent);
+        --shell-active-content: var(--color-primary-content);
+        --heading: var(--color-secondary);
+    }
 }
 
 @layer base {
@@ -98,6 +130,13 @@
     .page-head { @apply mb-4 flex flex-wrap items-end justify-between gap-3; }
     .page-head h1 { @apply text-2xl font-bold leading-tight sm:text-3xl; }
 
+    /* Theme picker: each option carries its own data-theme, so it previews that theme's colours */
+    .theme-option { @apply grid min-h-16 cursor-pointer gap-2 rounded-xl border-2 border-base-content/15 bg-base-100 p-3 text-left text-base-content; }
+    .theme-option:hover { @apply border-base-content/40; }
+    .theme-option:focus-visible { @apply outline-3 outline-offset-2 outline-primary/60; }
+    .theme-option[aria-pressed="true"] { @apply border-primary; }
+    .theme-option:not([aria-pressed="true"]) .theme-option-check { @apply invisible; }
+
     .field-label { @apply mb-1.5 block text-sm font-semibold text-base-content/85; }
 
     /* Search results in the scan screen */
@@ -142,7 +181,7 @@
     .stock-number { @apply flex items-center justify-between gap-2 border-t border-base-300 pt-3 sm:min-w-36 sm:flex-col sm:items-end sm:justify-start sm:border-t-0 sm:border-l sm:pt-0 sm:pl-4; }
     .stock-number.border-l { @apply border-l-0 sm:border-l; }
     .stock-number small { @apply text-xs text-base-content/60; }
-    .stock-number strong { @apply text-3xl font-bold tabular-nums text-secondary; }
+    .stock-number strong { @apply text-3xl font-bold tabular-nums text-heading; }
 
     /* Low stock rows (also rebuilt live by scripts.php) */
     .low-list { @apply grid gap-2; }
@@ -178,11 +217,38 @@ body.page-dashboard[data-tab="home"] .dash-grid-home { display: grid; }
 
 /* Menu + dock: highlight the open tab */
 #appMenu a.is-active {
-    background: color-mix(in oklab, var(--color-primary) 85%, transparent);
-    color: var(--color-primary-content);
+    background: var(--shell-active);
+    color: var(--shell-active-content);
+}
+/* daisyUI paints .menu-active in neutral, which is the sidebar colour itself in the built-in themes */
+[data-theme]:not([data-theme="studbolt"]) #appMenu a.menu-active {
+    background: var(--shell-active);
+    color: var(--shell-active-content);
 }
 .dock > a.is-active:not(.dock-scan) { color: var(--color-primary); }
 .dock > a.is-active:not(.dock-scan)::after { background: var(--color-primary); }
+
+/* These two ship with low-contrast text for small labels */
+[data-theme="retro"] { --color-base-content: oklch(31% 0.09 45.904); }
+[data-theme="pastel"] { --color-neutral: oklch(42% 0.046 257.417); }
+
+/* Built-in themes: status colours such as yellow or mint are made for filled buttons and are
+ * unreadable as text on white, so text uses a version mixed with the theme's own text colour
+ * (more in light themes, a little in dark ones). */
+html:not([data-theme="studbolt"]) {
+    .text-primary, .eyebrow, .dock > a.is-active:not(.dock-scan), .btn-outline.btn-primary:not(:hover), .txn-type-option.is-adjust.is-selected { color: light-dark(color-mix(in oklab, var(--color-primary) 45%, var(--color-base-content)), color-mix(in oklab, var(--color-primary) 70%, var(--color-base-content))); }
+    @media (min-width: 1024px) { .lg\:text-primary { color: light-dark(color-mix(in oklab, var(--color-primary) 45%, var(--color-base-content)), color-mix(in oklab, var(--color-primary) 70%, var(--color-base-content))); } }
+    .text-accent { color: light-dark(color-mix(in oklab, var(--color-accent) 45%, var(--color-base-content)), color-mix(in oklab, var(--color-accent) 70%, var(--color-base-content))); }
+    .text-info { color: light-dark(color-mix(in oklab, var(--color-info) 45%, var(--color-base-content)), color-mix(in oklab, var(--color-info) 70%, var(--color-base-content))); }
+    .text-success, .txn-type-option.is-in.is-selected { color: light-dark(color-mix(in oklab, var(--color-success) 45%, var(--color-base-content)), color-mix(in oklab, var(--color-success) 70%, var(--color-base-content))); }
+    .text-warning, .warning-icon, .txn-type-option.is-out.is-selected { color: light-dark(color-mix(in oklab, var(--color-warning) 45%, var(--color-base-content)), color-mix(in oklab, var(--color-warning) 70%, var(--color-base-content))); }
+    .text-error, .qty-low { color: light-dark(color-mix(in oklab, var(--color-error) 55%, var(--color-base-content)), color-mix(in oklab, var(--color-error) 70%, var(--color-base-content))); }
+    .badge-soft, .badge-outline { color: light-dark(color-mix(in oklab, var(--badge-color, var(--color-base-content)) 45%, var(--color-base-content)), color-mix(in oklab, var(--badge-color, var(--color-base-content)) 70%, var(--color-base-content))); }
+    .alert-soft { color: var(--color-base-content); }
+    #appMenu .menu-title, aside .text-shell-content\/60 { color: color-mix(in oklab, var(--shell-content) 80%, transparent); }
+    /* the scan tile fades neutral -> primary; its text colour only suits primary */
+    .scan-tile { background-image: none; background-color: var(--color-primary); }
+}
 
 /* Transaction type buttons */
 .txn-type-option { @apply grid min-h-16 justify-items-center cursor-pointer content-center gap-0.5 rounded-box border-2 border-base-300 bg-base-100 px-2 py-2 text-center transition; }
@@ -194,7 +260,7 @@ body.page-dashboard[data-tab="home"] .dash-grid-home { display: grid; }
 .txn-type-option.is-adjust.is-selected { @apply border-primary bg-primary/10 text-primary; }
 .txn-form[data-txn-type="IN"] #txnSubmitBtn { @apply btn-success; }
 .txn-form[data-txn-type="ADJUST"] #txnSubmitBtn { @apply btn-secondary; }
-#txnMsg:not(:empty), #productLocationMsg:not(:empty) { @apply mt-3 rounded-field bg-info/10 px-3 py-2.5 text-sm font-medium text-secondary; }
+#txnMsg:not(:empty), #productLocationMsg:not(:empty) { @apply mt-3 rounded-field bg-info/10 px-3 py-2.5 text-sm font-medium text-heading; }
 
 /* History rows become cards below lg */
 @media (max-width: 1023px) {
@@ -256,6 +322,10 @@ body.page-dashboard[data-tab="home"] .dash-grid-home { display: grid; }
 }
 
 @media print {
+    /* dark themes must not print a dark page */
+    /* daisyUI fades the page colour while a dialog is open; without this the fade itself gets printed */
+    html { transition: none !important; color-scheme: light !important; }
+    html, body, #qrLabelDialog .modal-box { background: #fff !important; }
     .drawer-side, .dock, header.navbar { display: none !important; }
     #qrLabelDialog .modal-box { box-shadow: none !important; }
 }
@@ -270,4 +340,6 @@ body.page-dashboard[data-tab="home"] .dash-grid-home { display: grid; }
   .login-hero {
     background-image: linear-gradient(150deg, #0d3a6b 0%, #092b50 55%, #071f3b 100%);
   }
+  [data-theme]:not([data-theme="studbolt"]) .login-hero { background-image: none; }
 }
+html:not([data-theme="studbolt"]) .login-hero .text-accent { color: var(--shell-content); }

@@ -40,6 +40,7 @@ $icon = static function (string $name, string $class = 'size-5'): string {
         'refresh' => 'rotate',
         'trash' => 'trash-can',
         'gear' => 'gear',
+        'theme' => 'palette',
         'export' => 'file-export',
         'warehouse' => 'warehouse',
     ];
@@ -57,6 +58,7 @@ $icon = static function (string $name, string $class = 'size-5'): string {
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap">
     <link rel="stylesheet" href="<?= h(APP_PUBLIC_BASE) ?>assets/vendor/fontawesome/css/all.min.css?v=7.3.1">
     <link rel="stylesheet" href="<?= h(APP_PUBLIC_BASE) ?>assets/app.css?v=<?= (int) filemtime(__DIR__ . '/../../public/assets/app.css') ?>">
+    <script src="<?= h(APP_PUBLIC_BASE) ?>assets/theme.js?v=<?= (int) filemtime(__DIR__ . '/../../public/assets/theme.js') ?>"></script>
     <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js" integrity="sha384-b5Ya4Bq3qCyz39m2ISh+4DxjAIljdeFwK/BsXLuj9gugaNwAcj/ia15fxNZL9Nlx" crossorigin="anonymous" defer></script>
     <?php if ($canViewStock): ?>
         <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js" integrity="sha384-3zSEDfvllQohrq0PHL1fOXJuC/jSOO34H46t6UQfobFOmxE5BpjjaIJY5F2/bMnU" crossorigin="anonymous" defer></script>
@@ -64,30 +66,31 @@ $icon = static function (string $name, string $class = 'size-5'): string {
     <script src="<?= h(APP_PUBLIC_BASE) ?>assets/app.js?v=<?= (int) filemtime(__DIR__ . '/../../public/assets/app.js') ?>" defer></script>
 </head>
 <body class="min-h-dvh bg-base-200 text-base-content page-<?= h($page) ?> role-<?= $roleKey ?> <?= $manager ? 'manager-view' : ($stockStaff ? 'stock-staff-view' : 'employee-view') ?>" data-page="<?= h($page) ?>" data-default-tab="<?= $canViewStock ? 'home' : 'issue' ?>">
+<?php require __DIR__ . '/theme_picker.php'; ?>
 <div class="drawer lg:drawer-open">
     <input id="appDrawer" type="checkbox" class="drawer-toggle" aria-label="เปิดหรือปิดเมนู">
 
     <div class="drawer-side z-50">
         <label for="appDrawer" class="drawer-overlay" aria-label="ปิดเมนู"></label>
-        <aside class="flex min-h-full w-72 flex-col bg-secondary text-secondary-content">
+        <aside class="flex min-h-full w-72 flex-col bg-shell text-shell-content">
             <a href="index.php" class="flex items-center gap-3 px-5 pt-5 pb-4">
                 <img class="size-11 rounded-xl bg-white object-contain p-0.5" src="<?= h(APP_PUBLIC_BASE) ?>assets/studbolt-logo.png" alt="">
                 <span class="leading-tight">
-                    <b class="block text-lg">StudBolt <span class="text-sky-300">Stock</span></b>
-                    <small class="text-xs text-white/60">ระบบคลังสินค้า Stud Bolt</small>
+                    <b class="block text-lg">StudBolt <span class="text-shell-accent">Stock</span></b>
+                    <small class="text-xs text-shell-content/60">ระบบคลังสินค้า Stud Bolt</small>
                 </span>
             </a>
 
-            <div class="mx-4 mb-3 flex items-center gap-3 rounded-box bg-white/10 p-3">
+            <div class="mx-4 mb-3 flex items-center gap-3 rounded-box bg-shell-content/10 p-3">
                 <span class="grid size-10 shrink-0 place-items-center rounded-full bg-primary font-semibold text-primary-content"><?= h($userInitial) ?></span>
                 <span class="min-w-0 leading-tight">
                     <b class="block truncate"><?= h($u['full_name']) ?></b>
-                    <small class="text-xs text-white/60"><?= h($u['username']) ?> · <?= h($roleLabel) ?></small>
+                    <small class="text-xs text-shell-content/60"><?= h($u['username']) ?> · <?= h($roleLabel) ?></small>
                 </span>
             </div>
 
             <ul class="menu w-full flex-1 gap-0.5 px-3 text-[15px] [&_a]:py-2.5" id="appMenu">
-                <li class="menu-title text-xs text-white/45">งานประจำวัน</li>
+                <li class="menu-title text-xs text-shell-content/45">งานประจำวัน</li>
                 <?php if ($canViewStock): ?>
                     <li><a href="index.php#home" data-nav-tab="home"><?= $icon('home') ?> หน้าหลัก</a></li>
                 <?php endif; ?>
@@ -98,7 +101,7 @@ $icon = static function (string $name, string $class = 'size-5'): string {
                 <?php endif; ?>
                 <li><a href="index.php#history" data-nav-tab="history"><?= $icon('history') ?> ประวัติรับเข้า–เบิกออก</a></li>
                 <?php if ($manager): ?>
-                    <li class="menu-title mt-3 text-xs text-white/45">ผู้จัดการ</li>
+                    <li class="menu-title mt-3 text-xs text-shell-content/45">ผู้จัดการ</li>
                     <li>
                         <a id="approvalNavLink" class="<?= $page === 'accounts' ? 'menu-active' : '' ?>" href="index.php?page=accounts#stock-requests" aria-label="คำขออนุมัติ <?= number_format($pendingStockRequestCount) ?> รายการรอดำเนินการ">
                             <?= $icon('check') ?> คำขออนุมัติ
@@ -112,25 +115,30 @@ $icon = static function (string $name, string $class = 'size-5'): string {
                 <?php endif; ?>
             </ul>
 
+            <button class="btn mx-4 justify-between border-shell-content/20 bg-transparent text-shell-content shadow-none hover:bg-shell-content/10" type="button" data-open-theme-picker>
+                <span class="flex items-center gap-2"><?= $icon('theme') ?> ธีมสี</span>
+                <span class="text-xs font-normal text-shell-content/60" data-theme-current>StudBolt</span>
+            </button>
             <form class="p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]" action="index.php" method="post">
                 <input type="hidden" name="logout" value="1">
                 <input type="hidden" name="csrf_token" value="<?= h($csrfToken) ?>">
-                <button class="btn btn-block border-white/20 bg-white/10 text-white shadow-none hover:bg-white/20" type="submit"><?= $icon('logout') ?> ออกจากระบบ</button>
+                <button class="btn btn-block border-shell-content/20 bg-shell-content/10 text-shell-content shadow-none hover:bg-shell-content/20" type="submit"><?= $icon('logout') ?> ออกจากระบบ</button>
             </form>
         </aside>
     </div>
 
     <div class="drawer-content flex min-h-dvh min-w-0 flex-col">
-        <header class="navbar sticky top-0 z-30 min-h-14 gap-2 bg-secondary px-3 pt-[env(safe-area-inset-top)] text-secondary-content shadow-md lg:min-h-16 lg:border-b lg:border-base-300 lg:bg-base-100 lg:px-8 lg:text-base-content lg:shadow-none">
+        <header class="navbar sticky top-0 z-30 min-h-14 gap-2 bg-shell px-3 pt-[env(safe-area-inset-top)] text-shell-content shadow-md lg:min-h-16 lg:border-b lg:border-base-300 lg:bg-base-100 lg:px-8 lg:text-base-content lg:shadow-none">
             <a href="index.php" class="flex min-w-0 flex-1 items-center gap-2 lg:hidden">
                 <img class="size-9 rounded-lg bg-white object-contain p-0.5" src="<?= h(APP_PUBLIC_BASE) ?>assets/studbolt-logo.png" alt="">
-                <b class="truncate text-base">StudBolt <span class="text-sky-300">Stock</span></b>
+                <b class="truncate text-base">StudBolt <span class="text-shell-accent">Stock</span></b>
             </a>
             <div class="hidden min-w-0 flex-1 lg:block">
                 <b class="text-lg"><?= h($pageTitles[$page] ?? 'StudBolt Stock') ?></b>
             </div>
             <span class="hidden text-sm text-base-content/60 lg:inline"><?= h($u['full_name']) ?></span>
-            <span class="badge badge-sm border-white/25 bg-white/10 font-semibold tracking-wide text-white lg:border-primary/20 lg:bg-primary/10 lg:text-primary"><?= $roleBadge ?></span>
+            <span class="badge badge-sm border-shell-content/25 bg-shell-content/10 font-semibold tracking-wide text-shell-content lg:border-primary/20 lg:bg-primary/10 lg:text-primary"><?= $roleBadge ?></span>
+            <button class="btn btn-ghost btn-square btn-sm text-inherit lg:btn-md" type="button" data-open-theme-picker aria-label="เลือกธีมสี" title="เลือกธีมสี"><?= $icon('theme') ?></button>
         </header>
 
         <nav class="dock dock-md z-40 border-t border-base-300 bg-base-100/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-6px_20px_rgb(9_43_80/0.08)] backdrop-blur lg:hidden" aria-label="เมนูหลัก">

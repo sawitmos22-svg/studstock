@@ -120,7 +120,7 @@
                 </section>
             </div>
             <div class="product-editor-actions sticky bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-10 flex flex-col gap-3 rounded-box border border-base-300 bg-base-100/95 p-3 shadow-lg backdrop-blur sm:flex-row sm:items-center sm:justify-between lg:bottom-4">
-                <span id="productEditMsg" class="text-sm font-medium text-secondary" role="status" aria-live="polite"></span>
+                <span id="productEditMsg" class="text-sm font-medium text-heading" role="status" aria-live="polite"></span>
                 <div class="flex gap-2">
                     <a class="btn btn-ghost" href="index.php?page=product_edit">ยกเลิก</a>
                     <button class="btn btn-primary flex-1 sm:flex-none" id="saveProductEditBtn" type="submit"><i class="fa-solid fa-floppy-disk" aria-hidden="true"></i> บันทึกการแก้ไข</button>

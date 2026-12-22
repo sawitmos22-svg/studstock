@@ -114,7 +114,7 @@
                                             <div class="flex shrink-0 items-center justify-between gap-4 border-t border-base-300 pt-3 sm:w-48 sm:flex-col sm:items-end sm:justify-start sm:border-t-0 sm:border-l sm:pt-0 sm:pl-4">
                                                 <div class="sm:text-right">
                                                     <small class="block text-xs text-base-content/55">คงเหลือ (<?= h($unitLabel) ?>)</small>
-                                                    <span data-stock-qty class="text-2xl font-bold tabular-nums text-secondary"><?= $qty === null ? '<span class="text-sm font-normal text-base-content/50">ยังไม่ซิงก์</span>' : '<strong>' . number_format($qty) . '</strong>' ?></span>
+                                                    <span data-stock-qty class="text-2xl font-bold tabular-nums text-heading"><?= $qty === null ? '<span class="text-sm font-normal text-base-content/50">ยังไม่ซิงก์</span>' : '<strong>' . number_format($qty) . '</strong>' ?></span>
                                                 </div>
                                                 <div data-stock-status class="stock-inventory-status">
                                                     <?php if ($product === null): ?>
