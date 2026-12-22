@@ -250,6 +250,18 @@ html:not([data-theme="studbolt"]) {
     .scan-tile { background-image: none; background-color: var(--color-primary); }
 }
 
+/* Stock status badges stay on one line; on phones the warning-level input gives up the room instead.
+ * Not in a layer, so these win over the utility classes in the markup. */
+.badge { white-space: nowrap; }
+.stock-inventory-status { flex-shrink: 0; }
+@media (max-width: 639px) {
+    div:has(> .stock-inventory-status) { gap: 10px; }
+    .min-stock-form .input { width: 3.5rem; padding-inline: 0.5rem; }
+}
+@media (max-width: 359px) {
+    div:has(> .stock-inventory-status) { flex-wrap: wrap; }
+}
+
 /* Transaction type buttons */
 .txn-type-option { @apply grid min-h-16 justify-items-center cursor-pointer content-center gap-0.5 rounded-box border-2 border-base-300 bg-base-100 px-2 py-2 text-center transition; }
 .txn-type-option b { @apply text-base leading-tight sm:text-lg; }
