@@ -5,3 +5,4 @@
 /database/update_qty_from_excel.sql
 /studbolt-stock.zip
 /_backups/
+/app/mail_config.php

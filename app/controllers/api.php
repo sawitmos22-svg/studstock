@@ -3,6 +3,7 @@ require dirname(__DIR__) . '/config.php';
 require dirname(__DIR__) . '/security_headers.php';
 require dirname(__DIR__) . '/awarded.php';
 require dirname(__DIR__) . '/qr_settings.php';
+require dirname(__DIR__) . '/mailer.php';
 
 header('Content-Type: application/json; charset=utf-8');
 try {
@@ -1064,7 +1065,7 @@ try {
         $pdo = db();
         try {
             $pdo->beginTransaction();
-            $statement = $pdo->prepare('SELECT id, sku, qty FROM products WHERE id = ? AND active = 1 FOR UPDATE');
+            $statement = $pdo->prepare('SELECT id, sku, qty, size_mm, grade FROM products WHERE id = ? AND active = 1 FOR UPDATE');
             $statement->execute([$pid]);
             $product = $statement->fetch();
             if (!$product) {
@@ -1106,6 +1107,17 @@ try {
                         . $product['sku'] . ' รอผู้จัดการอนุมัติ',
                 ]);
                 $pdo->commit();
+                try {
+                    notify_stock_request($u, $product, [
+                        'id' => $requestId,
+                        'type' => $type,
+                        'qty' => $qty,
+                        'job_ref' => trim($data['job_ref'] ?? ''),
+                        'note' => trim($data['note'] ?? ''),
+                    ]);
+                } catch (Throwable $mailException) {
+                    error_log('Manager notification could not be queued: ' . $mailException->getMessage());
+                }
                 respond(['ok' => true, 'status' => 'PENDING', 'request_id' => $requestId]);
             }
 
