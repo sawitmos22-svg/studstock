@@ -259,3 +259,15 @@ body.page-dashboard[data-tab="home"] .dash-grid-home { display: grid; }
     .drawer-side, .dock, header.navbar { display: none !important; }
     #qrLabelDialog .modal-box { box-shadow: none !important; }
 }
+
+/* Login page */
+@layer components {
+  .login-hero-pattern {
+    background-image: radial-gradient(rgb(255 255 255 / 0.09) 1px, transparent 1px);
+    background-size: 22px 22px;
+    mask-image: linear-gradient(to bottom, black, transparent 85%);
+  }
+  .login-hero {
+    background-image: linear-gradient(150deg, #0d3a6b 0%, #092b50 55%, #071f3b 100%);
+  }
+}
