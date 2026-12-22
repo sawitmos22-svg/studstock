@@ -50,6 +50,10 @@ function queue_manager_notification(string $subject, string $html, string $text)
             if (count($queue) === 0) {
                 return;
             }
+            // release the session lock so the user's next page does not wait for the mail
+            if (session_status() === PHP_SESSION_ACTIVE) {
+                session_write_close();
+            }
             // hand the page back to the user before talking to the mail server
             if (function_exists('fastcgi_finish_request')) {
                 fastcgi_finish_request();
