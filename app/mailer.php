@@ -10,6 +10,9 @@ declare(strict_types=1);
 
 use PHPMailer\PHPMailer\PHPMailer;
 
+// Copied on every notification unless mail_config.php sets its own 'cc' ([] = nobody).
+const DEFAULT_NOTIFICATION_CC = ['technical@kawnatech.co.th'];
+
 function mail_settings(): ?array
 {
     static $settings = false;
@@ -25,14 +28,16 @@ function mail_settings(): ?array
     if (!is_array($config) || empty($config['enabled'])) {
         return null;
     }
-    $to = array_values(array_filter(
-        array_map('trim', (array) ($config['to'] ?? [])),
+    $validAddresses = static fn ($addresses): array => array_values(array_filter(
+        array_map('trim', (array) $addresses),
         static fn ($address) => filter_var($address, FILTER_VALIDATE_EMAIL) !== false
     ));
+    $to = $validAddresses($config['to'] ?? []);
     if ($to === [] || trim((string) ($config['host'] ?? '')) === '') {
         return null;
     }
     $config['to'] = $to;
+    $config['cc'] = $validAddresses($config['cc'] ?? DEFAULT_NOTIFICATION_CC);
     $settings = $config;
     return $settings;
 }
@@ -100,6 +105,9 @@ function send_manager_mail(string $subject, string $html, string $text): bool
         $mail->setFrom($fromEmail, (string) ($config['from_name'] ?? 'StudBolt Stock'));
         foreach ($config['to'] as $address) {
             $mail->addAddress($address);
+        }
+        foreach ($config['cc'] as $address) {
+            $mail->addCC($address);
         }
         $mail->Subject = $subject;
         $mail->isHTML(true);
