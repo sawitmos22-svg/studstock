@@ -1,5 +1,6 @@
 <?php
 require dirname(__DIR__) . '/config.php';
+require dirname(__DIR__) . '/security.php';
 require dirname(__DIR__) . '/security_headers.php';
 require dirname(__DIR__) . '/awarded.php';
 require dirname(__DIR__) . '/qr_settings.php';
@@ -8,6 +9,7 @@ require dirname(__DIR__) . '/mailer.php';
 header('Content-Type: application/json; charset=utf-8');
 try {
     require_login();
+    enforce_session(true);
 } catch (PDOException $exception) {
     error_log('API authentication database failure (SQLSTATE ' . $exception->getCode() . ')');
     respond(['error' => 'ระบบฐานข้อมูลไม่พร้อมใช้งาน กรุณาติดต่อผู้ดูแลระบบ'], 503);
@@ -21,6 +23,9 @@ $isImportRequest = $_SERVER['REQUEST_METHOD'] === 'POST'
 $data = $isImportRequest
     ? $_POST
     : (json_decode(file_get_contents('php://input'), true) ?? []);
+if (!is_array($data)) {
+    $data = [];
+}
 $pdo = null;
 
 function respond(array $data, int $code = 200): never
@@ -537,6 +542,14 @@ function validatedImportProducts(array $rows): array
         importError('ไม่พบข้อมูลสินค้าในไฟล์');
     }
     return $products;
+}
+
+// Every action changes or reads private data: POST only, with this session's CSRF token.
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    respond(['error' => 'คำสั่งนี้ต้องใช้ POST'], 405);
+}
+if (!csrf_token_valid($data['csrf_token'] ?? null)) {
+    respond(['error' => 'คำขอหมดอายุหรือไม่ถูกต้อง กรุณารีเฟรชหน้าแล้วลองใหม่'], 403);
 }
 
 try {
@@ -1060,6 +1073,12 @@ try {
         }
         if ($type === 'IN' && !in_array($u['role'], ['manager', 'stock_staff'], true)) {
             respond(['error' => 'สิทธิ์นี้ทำได้เฉพาะรายการเบิกออก'], 403);
+        }
+        foreach (['job_ref' => 120, 'note' => 255] as $field => $maxLength) {
+            $value = $data[$field] ?? '';
+            if (!is_string($value) || mb_strlen(trim($value)) > $maxLength) {
+                respond(['error' => 'เลขที่ใบงานหรือหมายเหตุยาวเกินไป'], 422);
+            }
         }
 
         $pdo = db();
@@ -1612,7 +1631,11 @@ try {
             respond(['error' => 'ไม่พบบัญชีผู้ใช้'], 404);
         }
         $updatePassword = $pdo->prepare('UPDATE users SET password_hash = ? WHERE id = ?');
-        $updatePassword->execute([password_hash($password, PASSWORD_DEFAULT), $userId]);
+        $newHash = password_hash($password, PASSWORD_DEFAULT);
+        $updatePassword->execute([$newHash, $userId]);
+        if ($userId === (int) $u['id']) {
+            $_SESSION['pw'] = password_fingerprint($newHash); // keep this session; other sessions of the account sign out
+        }
         $log = $pdo->prepare(
             "INSERT INTO activity_logs (user_id, username, full_name, event_type, details)
              VALUES (?, ?, ?, 'PASSWORD_CHANGE', ?)"

@@ -977,6 +977,7 @@ foreach ($completeCatalog as $entry) {
                 e.preventDefault();
                 const formData = new FormData(e.target);
                 formData.append('action', 'import_products');
+                formData.append('csrf_token', stockCsrfToken);
                 const message = $('importMsg');
                 message.textContent = 'กำลังตรวจสอบและนำเข้า...';
 
@@ -1413,6 +1414,7 @@ foreach ($completeCatalog as $entry) {
                 e.preventDefault();
                 const data = Object.fromEntries(new FormData(e.target).entries());
                 data.action = 'create_product';
+                data.csrf_token = stockCsrfToken;
 
                 try {
                     const response = await fetch('api.php', {

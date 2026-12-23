@@ -1,5 +1,6 @@
 <?php
 require dirname(__DIR__) . '/config.php';
+require dirname(__DIR__) . '/security.php';
 require dirname(__DIR__) . '/security_headers.php';
 require dirname(__DIR__) . '/awarded.php';
 require dirname(__DIR__) . '/qr_settings.php';
@@ -38,7 +39,7 @@ if (isset($_POST['logout'])) {
             ]);
         }
     }
-    session_destroy();
+    end_session();
     header('Location: index.php', true, 303);
     exit;
 }
@@ -46,14 +47,35 @@ if (isset($_POST['logout'])) {
 $error = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['login'])) {
+    $loginName = is_string($_POST['username'] ?? null) ? substr(trim($_POST['username']), 0, 80) : '';
+    $loginPassword = is_string($_POST['password'] ?? null) ? $_POST['password'] : '';
+    $loginFailed = static function (string $reason) use ($loginName): void {
+        $log = db()->prepare(
+            "INSERT INTO activity_logs (username, event_type, details)
+             VALUES (?, 'LOGIN_FAILED', ?)"
+        );
+        $log->execute([$loginName, $reason . ' · IP ' . client_ip()]);
+    };
+
+    if (!csrf_token_valid($_POST['csrf_token'] ?? null)) {
+        $error = 'หน้าเข้าสู่ระบบหมดอายุ กรุณากดเข้าสู่ระบบอีกครั้ง';
+    } elseif (login_is_locked(db(), $loginName)) {
+        $loginFailed('ถูกระงับชั่วคราวเพราะใส่รหัสผิดหลายครั้ง');
+        $error = 'ใส่รหัสผ่านผิดหลายครั้ง กรุณารอ ' . LOGIN_LOCK_MINUTES . ' นาทีแล้วลองใหม่';
+    } else {
     $stmt = db()->prepare(
         'SELECT id, username, password_hash, full_name, role FROM users WHERE LOWER(username) = LOWER(?) AND active = 1 LIMIT 1'
     );
-    $stmt->execute([trim($_POST['username'] ?? '')]);
+    $stmt->execute([$loginName]);
     $user = $stmt->fetch();
+    $passwordOk = password_verify($loginPassword, $user ? $user['password_hash'] : LOGIN_DUMMY_HASH);
 
-    if ($user && password_verify($_POST['password'] ?? '', $user['password_hash'])) {
+    if ($user && $passwordOk) {
         session_regenerate_id(true);
+        $_SESSION['pw'] = password_fingerprint($user['password_hash']);
+        $_SESSION['last_seen'] = time();
+        $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+        harden_session_cookie();
         unset($user['password_hash']);
         $_SESSION['user'] = $user;
         $log = db()->prepare(
@@ -65,13 +87,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['login'])) {
         exit;
     }
 
-    $username = substr(trim($_POST['username'] ?? ''), 0, 80);
-    $log = db()->prepare(
-        "INSERT INTO activity_logs (username, event_type, details)
-         VALUES (?, 'LOGIN_FAILED', ?)"
-    );
-    $log->execute([$username, 'เข้าสู่ระบบไม่สำเร็จ']);
+    $loginFailed('เข้าสู่ระบบไม่สำเร็จ');
     $error = 'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง';
+    }
 }
 
 if (empty($_SESSION['user'])) {
@@ -79,6 +97,7 @@ if (empty($_SESSION['user'])) {
     exit;
 }
 require_login();
+enforce_session(false);
 
 $u = $_SESSION['user'];
 $manager = $u['role'] === 'manager';

@@ -13,6 +13,21 @@ date_default_timezone_set('Asia/Bangkok');
 require_once __DIR__ . '/app/security_headers.php';
 require_once __DIR__ . '/app/awarded.php';
 
+// Once the system has accounts, the installer is closed: it could otherwise rewrite
+// app/config.php and point the site at someone else's database.
+$alreadyInstalled = false;
+try {
+    require_once __DIR__ . '/app/config.php';
+    $alreadyInstalled = (int) db()->query('SELECT COUNT(*) FROM users')->fetchColumn() > 0;
+} catch (Throwable $exception) {
+    $alreadyInstalled = false;
+}
+if ($alreadyInstalled) {
+    http_response_code(403);
+    header('Content-Type: text/html; charset=utf-8');
+    exit('<!doctype html><meta charset="utf-8"><title>ติดตั้งแล้ว</title><p style="font-family:sans-serif;padding:2rem">ระบบติดตั้งเรียบร้อยแล้ว หน้าติดตั้งจึงปิดอยู่</p>');
+}
+
 $step = $_GET['step'] ?? 'form';
 $messages = [];
 $errors = [];
@@ -52,6 +67,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['run_setup'])) {
     $seedExcel = isset($_POST['seed_excel']);
 
     try {
+        if (!preg_match('/^[A-Za-z0-9._:\[\]-]{1,255}$/D', $dbHost)) {
+            throw new RuntimeException('DB Host ไม่ถูกต้อง');
+        }
+        if (!preg_match('/^[A-Za-z0-9_]{1,64}$/D', $dbName)) {
+            throw new RuntimeException('ชื่อฐานข้อมูลใช้ได้เฉพาะ a-z, 0-9 และขีดล่าง');
+        }
+        if (!preg_match('/^[A-Za-z0-9._-]{3,80}$/D', $managerUser) || !preg_match('/^[A-Za-z0-9._-]{3,80}$/D', $staffUser)) {
+            throw new RuntimeException('ชื่อผู้ใช้ไม่ถูกต้อง');
+        }
         // 1. Connect to MySQL server (without selecting db first to ensure it can be created)
         $pdoServer = null;
         $passwordsToTry = [$dbPass];
@@ -348,16 +372,30 @@ SQL;
 
         // 7. Update app/config.php if settings differ
         $configFile = __DIR__ . '/app/config.php';
+        // var_export writes each value as a PHP string literal, so no value can break out into code
+        $phpHost = var_export($dbHost, true);
+        $phpName = var_export($dbName, true);
+        $phpUser = var_export($dbUser, true);
+        $phpPass = var_export($activePass, true);
         $configContent = <<<PHP
 <?php
 declare(strict_types=1);
+ini_set('display_errors', '0');
+ini_set('session.use_strict_mode', '1');
+session_set_cookie_params([
+    'lifetime' => 0,
+    'path' => '/',
+    'secure' => strtolower((string) (\$_SERVER['HTTPS'] ?? '')) === 'on' || (int) (\$_SERVER['SERVER_PORT'] ?? 0) === 443,
+    'httponly' => true,
+    'samesite' => 'Lax',
+]);
 session_start();
 date_default_timezone_set('Asia/Bangkok');
 
-define('DB_HOST', getenv('DB_HOST') ?: '{$dbHost}');
-define('DB_NAME', getenv('DB_NAME') ?: '{$dbName}');
-define('DB_USER', getenv('DB_USER') ?: '{$dbUser}');
-define('DB_PASS', getenv('DB_PASS') !== false ? getenv('DB_PASS') : '{$activePass}');
+define('DB_HOST', getenv('DB_HOST') ?: {$phpHost});
+define('DB_NAME', getenv('DB_NAME') ?: {$phpName});
+define('DB_USER', getenv('DB_USER') ?: {$phpUser});
+define('DB_PASS', getenv('DB_PASS') !== false ? getenv('DB_PASS') : {$phpPass});
 
 function db(): PDO
 {

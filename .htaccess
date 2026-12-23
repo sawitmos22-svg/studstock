@@ -1,0 +1,10 @@
+# Files that belong to the project but not to the website: never serve them.
+<FilesMatch "(?i)(\.(md|json|lock|zip|rar|7z|tar|gz|sql|docx?|xlsx?|csv|log|bak|old|orig|swp|ini|sh|ya?ml|env|dist)|^setup\.php|^setup\.php\..*)$">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order allow,deny
+        Deny from all
+    </IfModule>
+</FilesMatch>

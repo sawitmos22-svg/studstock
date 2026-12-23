@@ -62,11 +62,5 @@ CREATE TABLE IF NOT EXISTS qr_label_settings (
   updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Initial default accounts:
--- manager / ChangeMe123!
--- staff / Staff123!
-INSERT INTO users (id, username, password_hash, full_name, role, active)
-VALUES
-(1, 'manager', '$2y$10$Nih3PmskkYnNsRErGnZdGOUJykqoetvylzW9DeMPlsCoi9B4mqBd2', 'ผู้จัดการคลังสินค้า', 'manager', 1),
-(2, 'staff', '$2y$10$Tk0MNro08MBoQTJeA7/mlOb1DewUbtVXrLcxjq0.7qnuribjz7SG.', 'พนักงานคลังสินค้า', 'stock_staff', 1)
-ON DUPLICATE KEY UPDATE password_hash = VALUES(password_hash), active = 1;
+-- No default accounts: their passwords would be public.
+-- Create the first manager with setup.php (it asks for a new password).

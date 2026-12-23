@@ -72,6 +72,7 @@
                 <?php endif; ?>
 
                 <form method="post" class="grid gap-5" id="loginForm">
+                    <input type="hidden" name="csrf_token" value="<?= h($_SESSION['csrf_token'] ?? '') ?>">
                     <div class="grid gap-1.5">
                         <label class="text-sm font-semibold" for="loginUsername">ชื่อผู้ใช้</label>
                         <label class="input input-lg w-full rounded-xl bg-base-200/60 focus-within:bg-base-100">

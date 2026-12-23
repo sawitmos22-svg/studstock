@@ -59,9 +59,9 @@ $icon = static function (string $name, string $class = 'size-5'): string {
     <link rel="stylesheet" href="<?= h(APP_PUBLIC_BASE) ?>assets/vendor/fontawesome/css/all.min.css?v=7.3.1">
     <link rel="stylesheet" href="<?= h(APP_PUBLIC_BASE) ?>assets/app.css?v=<?= (int) filemtime(__DIR__ . '/../../public/assets/app.css') ?>">
     <script src="<?= h(APP_PUBLIC_BASE) ?>assets/theme.js?v=<?= (int) filemtime(__DIR__ . '/../../public/assets/theme.js') ?>"></script>
-    <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js" integrity="sha384-b5Ya4Bq3qCyz39m2ISh+4DxjAIljdeFwK/BsXLuj9gugaNwAcj/ia15fxNZL9Nlx" crossorigin="anonymous" defer></script>
+    <script src="<?= h(APP_PUBLIC_BASE) ?>assets/vendor/jsqr/jsQR.js" integrity="sha384-b5Ya4Bq3qCyz39m2ISh+4DxjAIljdeFwK/BsXLuj9gugaNwAcj/ia15fxNZL9Nlx" defer></script>
     <?php if ($canViewStock): ?>
-        <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js" integrity="sha384-3zSEDfvllQohrq0PHL1fOXJuC/jSOO34H46t6UQfobFOmxE5BpjjaIJY5F2/bMnU" crossorigin="anonymous" defer></script>
+        <script src="<?= h(APP_PUBLIC_BASE) ?>assets/vendor/qrcodejs/qrcode.min.js" integrity="sha384-3zSEDfvllQohrq0PHL1fOXJuC/jSOO34H46t6UQfobFOmxE5BpjjaIJY5F2/bMnU" defer></script>
     <?php endif; ?>
     <script src="<?= h(APP_PUBLIC_BASE) ?>assets/app.js?v=<?= (int) filemtime(__DIR__ . '/../../public/assets/app.js') ?>" defer></script>
 </head>
