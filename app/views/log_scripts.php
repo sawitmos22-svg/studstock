@@ -48,9 +48,16 @@
             button.addEventListener('click', async () => {
                 const selectedIds = [...section.querySelectorAll('.select-log-row:checked')].map((checkbox) => checkbox.value);
                 if (!selectedIds.length) return;
-                const confirmed = window.confirm(
-                    `ยืนยันลบ log ที่เลือก ${selectedIds.length} รายการหรือไม่? การลบนี้ย้อนคืนไม่ได้${button.dataset.logType === 'transactions' ? ' ยอดคงเหลือสินค้าจะไม่เปลี่ยน' : ''}`
-                );
+                const rows = [...section.querySelectorAll('.select-log-row:checked')].map((checkbox) => window.appRowDetails(checkbox.closest('tr')));
+                const confirmed = await window.appConfirm({
+                    title: `ยืนยันลบ log ${selectedIds.length} รายการใช่ไหม`,
+                    message: `การลบนี้ย้อนคืนไม่ได้${button.dataset.logType === 'transactions' ? ' ยอดคงเหลือสินค้าจะไม่เปลี่ยน' : ''}`,
+                    details: rows.length === 1 ? rows[0] : [],
+                    list: rows.length > 1 ? rows.map((row) => row.map(([, value]) => value).filter(Boolean).join(' · ')) : [],
+                    okText: 'ลบรายการ',
+                    tone: 'error',
+                    icon: 'fa-trash-can'
+                });
                 if (!confirmed) return;
 
                 button.disabled = true;
@@ -71,7 +78,7 @@
                     location.reload();
                 } catch (error) {
                     updateLogSelection();
-                    window.alert(error.message);
+                    window.appAlert(error.message);
                 }
             });
         });

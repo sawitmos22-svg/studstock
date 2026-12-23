@@ -122,6 +122,84 @@
     // Back button: the page can come back from memory with the spinner still on.
     window.addEventListener('pageshow', function (event) { if (event.persisted) hideLoader(); });
 
+    /* ---------- the site's own confirm and message windows, instead of the browser's ---------- */
+    var askDialog = document.createElement('dialog');
+    askDialog.className = 'modal modal-bottom sm:modal-middle';
+    askDialog.id = 'appAskDialog';
+    askDialog.setAttribute('aria-labelledby', 'appAskTitle');
+    askDialog.innerHTML = '<div class="modal-box txn-confirm flex max-h-[92dvh] w-full max-w-lg flex-col p-0">'
+        + '<div class="txn-confirm-head"><i data-ask="icon" aria-hidden="true"></i><h2 id="appAskTitle" class="min-w-0 text-lg font-bold"></h2></div>'
+        + '<div class="min-h-0 flex-1 overflow-y-auto px-5 py-4"><p data-ask="message" class="leading-relaxed"></p>'
+        + '<dl data-ask="details" class="txn-confirm-details"></dl><ul data-ask="list" class="txn-confirm-list"></ul></div>'
+        + '<div class="flex gap-2 border-t border-base-300 px-5 py-4">'
+        + '<button class="btn btn-lg flex-1" data-ask="cancel" type="button" autofocus>ยกเลิก</button>'
+        + '<button class="btn btn-lg flex-1" data-ask="ok" type="button"></button></div></div>'
+        + '<form method="dialog" class="modal-backdrop"><button aria-label="ปิด">ปิด</button></form>';
+    body.appendChild(askDialog);
+    var askDone = null;
+
+    // Full class names: the CSS build only keeps classes it can find in the source.
+    var askButtons = { error: 'btn-error', success: 'btn-success', primary: 'btn-primary' };
+
+    function askPart(name) { return askDialog.querySelector('[data-ask="' + name + '"]'); }
+
+    // options: title, message, okText, tone (error | success | primary), icon, details [[label, value]], list [text]
+    function ask(options, messageOnly) {
+        if (askDialog.open) return Promise.resolve(false);
+        var tone = options.tone || 'primary';
+        askDialog.setAttribute('data-tone', tone);
+        askPart('icon').className = 'fa-solid text-xl ' + (options.icon || 'fa-circle-question');
+        document.getElementById('appAskTitle').textContent = options.title;
+        askPart('message').textContent = options.message || '';
+        askPart('details').replaceChildren.apply(askPart('details'), (options.details || []).map(function (pair) {
+            var row = document.createElement('div');
+            var term = document.createElement('dt');
+            var detail = document.createElement('dd');
+            term.textContent = pair[0];
+            detail.textContent = pair[1] || '-';
+            row.append(term, detail);
+            return row;
+        }));
+        askPart('list').replaceChildren.apply(askPart('list'), (options.list || []).map(function (text) {
+            var item = document.createElement('li');
+            item.textContent = text;
+            return item;
+        }));
+        askPart('cancel').hidden = !!messageOnly;
+        askPart('ok').textContent = options.okText || 'ตกลง';
+        askPart('ok').className = 'btn btn-lg flex-1 ' + askButtons[tone];
+        return new Promise(function (resolve) {
+            askDone = resolve;
+            askDialog.showModal();
+            if (messageOnly) askPart('ok').focus();
+        });
+    }
+    function askFinish(answer) {
+        var done = askDone;
+        askDone = null;
+        if (askDialog.open) askDialog.close();
+        if (done) done(answer);
+    }
+    askPart('ok').addEventListener('click', function () { askFinish(true); });
+    askPart('cancel').addEventListener('click', function () { askFinish(false); });
+    askDialog.addEventListener('close', function () { askFinish(false); }); // Esc or a tap outside
+
+    window.appConfirm = function (options) { return ask(options, false); };
+    window.appAlert = function (message) {
+        return ask({ title: 'ทำรายการไม่สำเร็จ', message: message, tone: 'error', icon: 'fa-circle-exclamation' }, true);
+    };
+    // [[column title, cell text]] of a table row, without the checkbox and button columns.
+    window.appRowDetails = function (row) {
+        var titles = row.closest('table').querySelectorAll('thead th');
+        return Array.prototype.reduce.call(row.children, function (result, cell, index) {
+            var title = titles[index] ? titles[index].textContent.trim() : '';
+            if (!title || cell.querySelector('button, input')) return result;
+            var parts = Array.prototype.map.call(cell.childNodes, function (node) { return node.textContent.replace(/\s+/g, ' ').trim(); });
+            result.push([title, parts.filter(Boolean).join(' · ')]);
+            return result;
+        }, []);
+    };
+
     function closeDrawer() {
         var toggle = document.getElementById('appDrawer');
         if (toggle) toggle.checked = false;

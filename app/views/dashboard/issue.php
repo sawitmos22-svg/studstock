@@ -133,3 +133,30 @@
                     </div>
                 </div>
             </section>
+
+            <!-- Step 3: check everything once more before it is saved -->
+            <dialog id="txnConfirmDialog" class="modal modal-bottom sm:modal-middle" aria-labelledby="txnConfirmTitle">
+                <div class="modal-box txn-confirm flex max-h-[92dvh] w-full max-w-lg flex-col p-0">
+                    <div class="txn-confirm-head">
+                        <i class="fa-solid text-xl" id="txnConfirmIcon" aria-hidden="true"></i>
+                        <div class="min-w-0">
+                            <h2 id="txnConfirmTitle" class="text-lg font-bold"></h2>
+                            <p class="text-sm">ตรวจสอบข้อมูลให้ถูกต้องก่อนยืนยัน</p>
+                        </div>
+                    </div>
+                    <div class="min-h-0 flex-1 overflow-y-auto px-5 py-4">
+                        <div class="txn-confirm-balance">
+                            <div><small>คงเหลือตอนนี้</small><strong id="txnConfirmBefore"></strong></div>
+                            <div class="is-change"><small id="txnConfirmChangeLabel"></small><strong id="txnConfirmChange"></strong></div>
+                            <div><small id="txnConfirmAfterLabel"></small><strong id="txnConfirmAfter"></strong></div>
+                        </div>
+                        <p id="txnConfirmWarning" class="alert alert-soft mt-3 text-sm" role="alert" hidden></p>
+                        <dl id="txnConfirmDetails" class="txn-confirm-details"></dl>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2 border-t border-base-300 px-5 py-4">
+                        <button class="btn btn-lg" id="txnConfirmBack" type="button" autofocus>กลับไปแก้ไข</button>
+                        <button class="btn btn-lg btn-primary" id="txnConfirmOk" type="button"></button>
+                    </div>
+                </div>
+                <form method="dialog" class="modal-backdrop"><button aria-label="ปิด">ปิด</button></form>
+            </dialog>

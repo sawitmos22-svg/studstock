@@ -642,15 +642,115 @@ foreach ($completeCatalog as $entry) {
             }
         });
 
-        $('txnForm').addEventListener('submit', async (e) => {
+        const isManager = <?= $manager ? 'true' : 'false' ?>;
+        const requesterName = <?= json_encode((string) $u['full_name'], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>;
+        const txnKinds = {
+            OUT: { name: 'เบิกออก', icon: 'fa-arrow-up-from-bracket', change: 'จำนวนที่เบิก' },
+            IN: { name: 'รับเข้า', icon: 'fa-truck-ramp-box', change: 'จำนวนที่รับ' },
+            ADJUST: { name: 'ปรับยอด', icon: 'fa-calculator', change: 'ส่วนต่าง' }
+        };
+        const signed = (value) => (value > 0 ? '+' : (value < 0 ? '−' : '')) + Math.abs(value).toLocaleString('en-US');
+        let pendingTxn = null;
+        let savingTxn = false;
+
+        // Fills the dialog from the exact data that will be sent.
+        function showTxnConfirm(data, notice = '') {
+            const kind = txnKinds[data.type];
+            const catalog = selected.catalog || {};
+            const unit = catalog.unit_label || 'ชิ้น';
+            const qty = Number(data.qty);
+            const before = selected.qty;
+            const after = data.type === 'OUT' ? before - qty : (data.type === 'IN' ? before + qty : qty);
+            const notEnough = data.type === 'OUT' && after < 0;
+            pendingTxn = { data, before };
+
+            $('txnConfirmDialog').dataset.txnType = data.type;
+            $('txnConfirmIcon').className = `fa-solid ${kind.icon} text-xl`;
+            $('txnConfirmTitle').textContent = isManager ? `ยืนยัน${kind.name}ใช่ไหม` : `ส่งคำขอ${kind.name}ใช่ไหม`;
+            $('txnConfirmBefore').textContent = before.toLocaleString('en-US');
+            $('txnConfirmChangeLabel').textContent = kind.change;
+            $('txnConfirmChange').textContent = signed(after - before);
+            $('txnConfirmAfterLabel').textContent = isManager ? 'คงเหลือหลังบันทึก' : 'คงเหลือหลังอนุมัติ';
+            $('txnConfirmAfter').textContent = after.toLocaleString('en-US');
+            $('txnConfirmOk').textContent = isManager ? `ยืนยัน${kind.name}` : 'ยืนยันส่งคำขอ';
+            $('txnConfirmOk').disabled = notEnough;
+
+            const warnings = [];
+            if (notice) warnings.push(notice);
+            if (notEnough) warnings.push(`สต๊อกไม่พอ คงเหลือ ${before.toLocaleString('en-US')} ${unit}`);
+            else if (after === before) warnings.push('ยอดใหม่เท่ากับยอดเดิม');
+            else if (after === 0) warnings.push('หลังทำรายการนี้สินค้าจะหมดสต๊อก');
+            else if (data.type !== 'IN' && selected.min_qty > 0 && after <= selected.min_qty) {
+                warnings.push(`ยอดจะเหลือไม่เกินจุดเตือน (${selected.min_qty.toLocaleString('en-US')} ${unit})`);
+            }
+            $('txnConfirmWarning').hidden = warnings.length === 0;
+            $('txnConfirmWarning').className = `alert alert-soft ${notEnough ? 'alert-error' : 'alert-warning'} mt-3 text-sm`;
+            $('txnConfirmWarning').textContent = warnings.join(' · ');
+
+            const rows = [
+                ['รายการ', kind.name],
+                [data.type === 'ADJUST' ? 'ยอดที่นับได้' : 'จำนวน', `${qty.toLocaleString('en-US')} ${unit}`],
+                ['เลขที่ใบงาน / โครงการ', data.job_ref],
+                ['หมายเหตุ', data.note],
+                ['SKU', selected.sku],
+                ['ขนาด', catalog.display_size || selected.size_mm],
+                ['วัสดุ / เกรด', catalog.material_line || selected.grade],
+                ['เคลือบผิว', catalog.coating_label || selected.coating],
+                ['เกลียว', catalog.thread],
+                ['Nut', catalog.nut_display],
+                ['Washer', catalog.washer_display],
+                ['รายละเอียด', catalog.short_description || selected.short_description],
+                ['JDE', catalog.jde || selected.jde],
+                ['No.', catalog.excel_no],
+                ['ตำแหน่งคลัง', catalog.shelf_location || selected.shelf_location],
+                ['ผู้ทำรายการ', requesterName]
+            ];
+            $('txnConfirmDetails').replaceChildren(...rows.map(([label, value]) => {
+                const row = document.createElement('div');
+                const term = document.createElement('dt');
+                const detail = document.createElement('dd');
+                term.textContent = label;
+                detail.textContent = value == null || String(value).trim() === '' ? '-' : String(value);
+                row.append(term, detail);
+                return row;
+            }));
+            if (!$('txnConfirmDialog').open) $('txnConfirmDialog').showModal();
+        }
+
+        $('txnForm').addEventListener('submit', (e) => {
             e.preventDefault();
+            if (savingTxn) return;
             if (!selected) {
                 $('txnMsg').textContent = 'กรุณาเลือกสินค้าก่อน';
                 return;
             }
 
             const data = Object.fromEntries(new FormData(e.target).entries());
+            if (!Number.isInteger(Number(data.qty))) {
+                $('txnMsg').textContent = 'กรุณาใส่จำนวนเป็นเลขจำนวนเต็ม';
+                return;
+            }
+            data.job_ref = data.job_ref.trim();
+            data.note = data.note.trim();
             data.action = 'transaction';
+            $('txnMsg').textContent = '';
+            showTxnConfirm(data);
+        });
+
+        $('txnConfirmBack').addEventListener('click', () => $('txnConfirmDialog').close());
+        $('txnConfirmOk').addEventListener('click', async () => {
+            if (savingTxn || !pendingTxn) return;
+            const { data, before } = pendingTxn;
+            // The stock figure refreshes in the background: never save against a figure the person did not see.
+            if (selected.qty !== before) {
+                showTxnConfirm(data, 'ยอดคงเหลือเพิ่งเปลี่ยน กรุณาตรวจสอบอีกครั้ง');
+                return;
+            }
+
+            savingTxn = true;
+            pendingTxn = null;
+            $('txnConfirmDialog').close();
+            $('txnSubmitBtn').disabled = true;
             $('txnMsg').textContent = 'กำลังบันทึก...';
 
             try {
@@ -664,7 +764,6 @@ foreach ($completeCatalog as $entry) {
 
                 if (json.status === 'PENDING') {
                     $('txnMsg').textContent = `ส่งคำขอสำเร็จ เลขที่คำขอ #${json.request_id} · รอผู้จัดการอนุมัติก่อนเปลี่ยนยอดสต๊อก`;
-                    $('txnForm').querySelector('button[type="submit"]').disabled = true;
                     setTimeout(() => location.reload(), 1800);
                     return;
                 }
@@ -672,6 +771,8 @@ foreach ($completeCatalog as $entry) {
                 $('txnMsg').textContent = 'บันทึกสำเร็จ เลขที่รายการ #' + json.id + ' · คงเหลือ ' + json.balance_after + ' ชิ้น';
                 setTimeout(() => location.reload(), 1000);
             } catch (error) {
+                savingTxn = false;
+                $('txnSubmitBtn').disabled = false;
                 $('txnMsg').textContent = error.message;
             }
         });
@@ -1078,7 +1179,7 @@ foreach ($completeCatalog as $entry) {
                         location.reload();
                     } catch (error) {
                         button.disabled = false;
-                        window.alert(error.message);
+                        window.appAlert(error.message);
                     }
                 });
             });

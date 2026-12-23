@@ -131,9 +131,21 @@
             const button = event.target.closest('.review-stock-request-btn');
             if (!button || !stockRequestRows.contains(button)) return;
             const approve = button.dataset.decision === 'approve';
-            if (!window.confirm(`${approve ? 'ยืนยันอนุมัติ' : 'ยืนยันปฏิเสธ'}คำขอทำรายการสต๊อก #${button.dataset.requestId} หรือไม่?`)) return;
-
+            // Hold the 10-second refresh so the row being checked cannot change under the window.
             reviewingStockRequest = true;
+            const confirmed = await window.appConfirm({
+                title: `${approve ? 'ยืนยันอนุมัติ' : 'ยืนยันปฏิเสธ'}คำขอ #${button.dataset.requestId} ใช่ไหม`,
+                message: approve ? 'อนุมัติแล้วยอดคงเหลือจะเปลี่ยนทันที' : 'ปฏิเสธแล้วยอดคงเหลือจะไม่เปลี่ยน',
+                details: window.appRowDetails(button.closest('tr')),
+                okText: approve ? 'อนุมัติ' : 'ปฏิเสธ',
+                tone: approve ? 'success' : 'error',
+                icon: approve ? 'fa-circle-check' : 'fa-circle-xmark'
+            });
+            if (!confirmed) {
+                reviewingStockRequest = false;
+                return;
+            }
+
             stockRequestRows.querySelectorAll('.review-stock-request-btn').forEach((item) => { item.disabled = true; });
             stockRequestMessage.textContent = approve ? 'กำลังอนุมัติคำขอ...' : 'กำลังปฏิเสธคำขอ...';
             try {
@@ -226,7 +238,14 @@
             button.addEventListener('click', async () => {
                 const active = button.dataset.active !== '1';
                 const action = active ? 'เปิดใช้งาน' : 'ระงับ';
-                const confirmed = window.confirm(`ยืนยัน${action}บัญชี "${button.dataset.userName}" หรือไม่? ประวัติรายการเดิมจะยังคงอยู่`);
+                const confirmed = await window.appConfirm({
+                    title: `ยืนยัน${action}บัญชีนี้ใช่ไหม`,
+                    message: 'ประวัติรายการเดิมจะยังคงอยู่',
+                    details: [['บัญชี', button.dataset.userName]],
+                    okText: action,
+                    tone: active ? 'success' : 'error',
+                    icon: active ? 'fa-user-check' : 'fa-user-slash'
+                });
                 if (!confirmed) return;
 
                 button.disabled = true;
@@ -239,7 +258,7 @@
                     });
                     location.reload();
                 } catch (error) {
-                    window.alert(error.message);
+                    window.appAlert(error.message);
                     button.disabled = false;
                     button.textContent = active ? 'เปิดใช้งาน' : 'ระงับบัญชี';
                 }
@@ -248,9 +267,14 @@
 
         document.querySelectorAll('.delete-user-btn').forEach((button) => {
             button.addEventListener('click', async () => {
-                const confirmed = window.confirm(
-                    `ยืนยันลบบัญชี "${button.dataset.username} (${button.dataset.userName})" อย่างถาวรหรือไม่? ผู้ใช้จะเข้าสู่ระบบไม่ได้ แต่ประวัติการทำรายการจะยังคงอยู่`
-                );
+                const confirmed = await window.appConfirm({
+                    title: 'ยืนยันลบบัญชีนี้อย่างถาวรใช่ไหม',
+                    message: 'ผู้ใช้จะเข้าสู่ระบบไม่ได้ แต่ประวัติการทำรายการจะยังคงอยู่',
+                    details: [['ชื่อผู้ใช้', button.dataset.username], ['ชื่อ', button.dataset.userName]],
+                    okText: 'ลบบัญชี',
+                    tone: 'error',
+                    icon: 'fa-trash-can'
+                });
                 if (!confirmed) return;
 
                 button.disabled = true;
@@ -262,7 +286,7 @@
                     });
                     location.reload();
                 } catch (error) {
-                    window.alert(error.message);
+                    window.appAlert(error.message);
                     button.disabled = false;
                     button.textContent = 'ลบบัญชี';
                 }

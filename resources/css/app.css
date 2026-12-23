@@ -272,6 +272,27 @@ html:not([data-theme="studbolt"]) {
 .txn-type-option.is-adjust.is-selected { @apply border-primary bg-primary/10 text-primary; }
 .txn-form[data-txn-type="IN"] #txnSubmitBtn { @apply btn-success; }
 .txn-form[data-txn-type="ADJUST"] #txnSubmitBtn { @apply btn-secondary; }
+/* Confirmation windows: stock transactions, deletions, approvals */
+.txn-confirm-head { @apply flex items-center gap-3 border-b border-base-300 bg-warning/15 px-5 py-4; }
+#txnConfirmDialog[data-txn-type="IN"] .txn-confirm-head { @apply bg-success/15; }
+#txnConfirmDialog[data-txn-type="ADJUST"] .txn-confirm-head { @apply bg-primary/15; }
+#txnConfirmDialog[data-txn-type="IN"] #txnConfirmOk { @apply btn-success; }
+#txnConfirmDialog[data-txn-type="ADJUST"] #txnConfirmOk { @apply btn-secondary; }
+#appAskDialog[data-tone="error"] .txn-confirm-head { @apply bg-error/15; }
+#appAskDialog[data-tone="success"] .txn-confirm-head { @apply bg-success/15; }
+#appAskDialog[data-tone="primary"] .txn-confirm-head { @apply bg-primary/15; }
+.txn-confirm-list { @apply mt-3 divide-y divide-base-300 text-sm; }
+.txn-confirm-list li { @apply py-2 break-words; }
+.txn-confirm-list:empty, .txn-confirm-details:empty { @apply hidden; }
+.txn-confirm-balance { @apply grid grid-cols-3 gap-2 text-center; }
+.txn-confirm-balance > div { @apply grid content-between gap-1 rounded-field bg-base-200 px-2 py-2.5; }
+.txn-confirm-balance > .is-change { @apply border-2 border-base-content/25 bg-base-100; }
+.txn-confirm-balance small { @apply text-xs leading-tight text-base-content/70; }
+.txn-confirm-balance strong { @apply text-xl leading-tight font-bold break-all tabular-nums; }
+.txn-confirm-details { @apply mt-3 divide-y divide-base-300 text-sm; }
+.txn-confirm-details > div { @apply grid grid-cols-[8.5rem_minmax(0,1fr)] gap-3 py-2; }
+.txn-confirm-details dt { @apply text-base-content/70; }
+.txn-confirm-details dd { @apply font-semibold break-words; }
 #txnMsg:not(:empty), #productLocationMsg:not(:empty) { @apply mt-3 rounded-field bg-info/10 px-3 py-2.5 text-sm font-medium text-heading; }
 
 /* History rows become cards below lg */
