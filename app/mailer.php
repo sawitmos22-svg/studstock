@@ -195,7 +195,7 @@ function build_stock_request_email(array $user, array $product, array $request, 
     ];
 
     $font = static fn (int $px, string $textColor, bool $bold = false): string =>
-        "font-family:Tahoma,'Leelawadee UI',Arial,sans-serif;mso-ascii-font-family:Tahoma;mso-hansi-font-family:Tahoma;mso-bidi-font-family:Tahoma;"
+        "font-family:Prompt,Tahoma,'Leelawadee UI',Arial,sans-serif;mso-ascii-font-family:Tahoma;mso-hansi-font-family:Tahoma;mso-bidi-font-family:Tahoma;"
         . "font-size:{$px}px;mso-bidi-font-size:{$px}px;line-height:" . (int) round($px * 1.5) . 'px;mso-line-height-rule:exactly;'
         . 'font-weight:' . ($bold ? 'bold;mso-bidi-font-weight:bold' : 'normal') . ";color:{$textColor};";
     $table = '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;mso-table-lspace:0;mso-table-rspace:0">';
@@ -229,7 +229,12 @@ function build_stock_request_email(array $user, array $product, array $request, 
 
     $html = '<!doctype html><html lang="th"><head><meta charset="utf-8">'
         . '<meta name="viewport" content="width=device-width,initial-scale=1">'
-        . '<meta name="color-scheme" content="light"><title>' . $e($subject) . '</title></head>'
+        . '<meta name="color-scheme" content="light"><title>' . $e($subject) . '</title>'
+        // Same Prompt font as the website, for mail apps that load web fonts.
+        // Classic Outlook ignores this and keeps the Tahoma set by the mso-* rules.
+        . '<!--[if !mso]><!--><link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;600;700&amp;display=swap" rel="stylesheet">'
+        . '<style>@import url("https://fonts.googleapis.com/css2?family=Prompt:wght@400;600;700&display=swap");</style><!--<![endif]-->'
+        . '</head>'
         . '<body style="margin:0;padding:0;background-color:#eef3f9">'
         . '<div style="display:none;max-height:0;overflow:hidden;mso-hide:all">' . $e($preheader) . '</div>'
         . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#eef3f9" style="width:100%;background-color:#eef3f9"><tr>'
