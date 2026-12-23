@@ -282,7 +282,7 @@ foreach ($completeCatalog as $entry) {
                         const row = document.createElement('div'); row.className = 'low-item';
                         const icon = document.createElement('span'); icon.className = 'warning-icon'; const iconGlyph = document.createElement('i'); iconGlyph.className = 'fa-solid fa-triangle-exclamation text-sm'; iconGlyph.setAttribute('aria-hidden', 'true'); icon.append(iconGlyph);
                         const details = document.createElement('div');
-                        const sku = document.createElement('b'); sku.textContent = item.sku; details.append(sku);
+                        const sku = document.createElement('b'); sku.className = 'sku-no'; sku.textContent = item.sku; details.append(sku);
                         const desc = document.createElement('small'); desc.textContent = (item.size_mm || '') + ' · ' + (item.grade || ''); details.append(desc);
                         const quantity = document.createElement('strong'); quantity.textContent = item.qty.toLocaleString('en-US') + ' ชิ้น';
                         const minimum = document.createElement('span');
@@ -344,7 +344,7 @@ foreach ($completeCatalog as $entry) {
                 return `
                     <button type="button" class="result-item" data-id="${p.id}">
                         <span>
-                            <b>${esc(p.sku)}</b>
+                            <b class="sku-no">${esc(p.sku)}</b>
                             <small>${summary}</small>
                         </span>
                         <strong class="${p.qty <= 0 || (p.min_qty > 0 && p.qty <= p.min_qty) ? 'qty-low' : ''}">${p.qty.toLocaleString('en-US')} ชิ้น</strong>
@@ -500,7 +500,11 @@ foreach ($completeCatalog as $entry) {
                 badge.textContent = transaction.txn_type === 'OUT' ? 'เบิกออก' : (transaction.txn_type === 'IN' ? 'รับเข้า' : 'ปรับยอด');
                 typeCell.append(badge);
                 row.append(typeCell);
-                row.append(transactionCell(transaction.sku));
+                const skuCell = transactionCell('');
+                skuCell.className = 'font-semibold';
+                const skuText = document.createElement('span'); skuText.className = 'sku-no'; skuText.textContent = transaction.sku;
+                skuCell.append(skuText);
+                row.append(skuCell);
 
                 const quantity = transactionCell(Number(transaction.qty).toLocaleString('en-US'));
                 if (transaction.note) transactionSubcell(quantity, transaction.note);

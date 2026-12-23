@@ -230,7 +230,7 @@
                                     <div class="low-item">
                                         <span class="warning-icon"><i class="fa-solid fa-triangle-exclamation text-sm" aria-hidden="true"></i></span>
                                         <div>
-                                            <b><?= h($p['sku']) ?></b>
+                                            <b class="sku-no"><?= h($p['sku']) ?></b>
                                             <small><?= h($p['size_mm']) ?> · <?= h($p['grade']) ?></small>
                                         </div>
                                         <strong><?= number_format($p['qty']) ?> ชิ้น</strong>

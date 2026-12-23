@@ -54,7 +54,9 @@
                 const type = request.request_type === 'OUT' ? 'เบิกออก' : (request.request_type === 'IN' ? 'รับเข้า' : 'ปรับยอด');
                 row.append(requestCell(type));
 
-                const product = requestCell(request.sku);
+                const product = requestCell('');
+                const productSku = document.createElement('b'); productSku.className = 'sku-no'; productSku.textContent = request.sku;
+                product.append(productSku);
                 requestSubcell(product, request.description || `${request.size_mm} × ${request.length_mm} mm · ${request.grade}`);
                 row.append(product);
 
