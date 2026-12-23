@@ -181,9 +181,11 @@ function build_stock_request_email(array $user, array $product, array $request, 
         (string) ($product['grade'] ?? ''),
     ])));
     $requestId = '#' . (int) $request['id'];
+    $skuNo = function_exists('awardedNoBySku') ? (awardedNoBySku()[strtolower((string) $product['sku'])] ?? '') : '';
+    $skuLabel = ($skuNo !== '' ? 'No. ' . $skuNo . ' · ' : '') . $product['sku'];
     $approveUrl = $siteUrl !== '' ? $siteUrl . '/index.php?page=accounts#stock-requests' : '';
 
-    $subject = '[StudBolt Stock] คำขอ' . $typeLabel . ' ' . $qtyText . ' · ' . $product['sku'] . ' รออนุมัติ';
+    $subject = '[StudBolt Stock] คำขอ' . $typeLabel . ' ' . $qtyText . ' · ' . $skuLabel . ' รออนุมัติ';
 
     $details = [
         'ผู้ขอ' => $requester . ' (' . $username . ') · ' . $role,
@@ -242,7 +244,7 @@ function build_stock_request_email(array $user, array $product, array $request, 
 
         . '<tr><td style="padding:28px 28px 0">'
         . '<p style="margin:0;' . $font(24, '#0f172a', true) . '">คำขอ<span style="color:' . $color . '">' . $e($typeLabel) . '</span> รออนุมัติ</p>'
-        . '<p style="margin:14px 0 0;' . $font(18, '#0f172a', true) . '">' . $e($product['sku']) . '</p>'
+        . '<p style="margin:14px 0 0;' . $font(18, '#0f172a', true) . '">' . $e($skuLabel) . '</p>'
         . ($productName !== '' ? '<p style="margin:2px 0 0;' . $font(14, '#5b6b80') . '">' . $e($productName) . '</p>' : '')
         . '</td></tr>'
 
@@ -261,7 +263,7 @@ function build_stock_request_email(array $user, array $product, array $request, 
 
     $textRows = [
         'เลขคำขอ' => $requestId,
-        'สินค้า' => $product['sku'] . ($productName !== '' ? ' · ' . $productName : ''),
+        'สินค้า' => $skuLabel . ($productName !== '' ? ' · ' . $productName : ''),
         'จำนวน' => $qtyText,
         'คงเหลือตอนนี้' => number_format($current) . ' ชิ้น',
         'หลังอนุมัติ' => number_format($after) . ' ชิ้น (' . $changeText . ')',
