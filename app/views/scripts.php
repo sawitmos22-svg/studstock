@@ -200,8 +200,10 @@ foreach ($completeCatalog as $entry) {
         const stockCsrfToken = <?= json_encode($csrfToken, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>;
 
         function applyStockSnapshot(snapshot) {
+            const catalogById = new Map(products.map((item) => [item.id, item.catalog]));
             const nextProducts = (snapshot.products || []).map((item) => ({
                 ...item,
+                catalog: item.catalog || catalogById.get(Number(item.id)) || (item.no ? { excel_no: item.no } : undefined),
                 id: Number(item.id),
                 qty: Number(item.qty),
                 min_qty: Number(item.min_qty)

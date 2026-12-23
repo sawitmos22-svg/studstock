@@ -873,7 +873,7 @@ try {
                  ORDER BY r.created_at, r.id"
             )->fetchAll();
         }
-        respond(['ok' => true, 'products' => $products, 'requests' => with_sku_no($requests)]);
+        respond(['ok' => true, 'products' => with_sku_no($products), 'requests' => with_sku_no($requests)]);
     }
 
     if (($data['action'] ?? '') === 'pending_stock_request_count') {
