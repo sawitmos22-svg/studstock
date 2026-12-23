@@ -28,7 +28,7 @@ return [
     ],
 
     // Copied on every alert. Without this line the default in app/mailer.php is used.
-    'cc'         => ['technical@kawnatech.co.th'],
+    'cc'         => ['technical@kawnatech.co.th', 'kewalee.t@kawnatech.co.th'],
 
     // Address of the website, used for the "open approvals" button
     'site_url'   => 'https://stock.kawnatech.com/',
