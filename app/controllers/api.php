@@ -873,7 +873,7 @@ try {
                  ORDER BY r.created_at, r.id"
             )->fetchAll();
         }
-        respond(['ok' => true, 'products' => $products, 'requests' => $requests]);
+        respond(['ok' => true, 'products' => $products, 'requests' => with_sku_no($requests)]);
     }
 
     if (($data['action'] ?? '') === 'pending_stock_request_count') {
@@ -901,7 +901,7 @@ try {
              WHERE r.status = 'PENDING'
              ORDER BY r.created_at, r.id"
         )->fetchAll();
-        respond(['ok' => true, 'count' => count($requests), 'requests' => $requests]);
+        respond(['ok' => true, 'count' => count($requests), 'requests' => with_sku_no($requests)]);
     }
 
     if (($data['action'] ?? '') === 'live_transactions') {
@@ -936,7 +936,7 @@ try {
             'page' => $page,
             'page_count' => $pageCount,
             'total' => $total,
-            'transactions' => $statement->fetchAll(),
+            'transactions' => with_sku_no($statement->fetchAll()),
         ]);
     }
 

@@ -282,7 +282,7 @@ foreach ($completeCatalog as $entry) {
                         const row = document.createElement('div'); row.className = 'low-item';
                         const icon = document.createElement('span'); icon.className = 'warning-icon'; const iconGlyph = document.createElement('i'); iconGlyph.className = 'fa-solid fa-triangle-exclamation text-sm'; iconGlyph.setAttribute('aria-hidden', 'true'); icon.append(iconGlyph);
                         const details = document.createElement('div');
-                        const sku = document.createElement('b'); sku.className = 'sku-no'; sku.textContent = item.sku; details.append(sku);
+                        const sku = document.createElement('b'); sku.className = 'sku-no'; if (item.catalog?.excel_no) sku.dataset.no = item.catalog.excel_no; sku.textContent = item.sku; details.append(sku);
                         const desc = document.createElement('small'); desc.textContent = (item.size_mm || '') + ' · ' + (item.grade || ''); details.append(desc);
                         const quantity = document.createElement('strong'); quantity.textContent = item.qty.toLocaleString('en-US') + ' ชิ้น';
                         const minimum = document.createElement('span');
@@ -344,7 +344,7 @@ foreach ($completeCatalog as $entry) {
                 return `
                     <button type="button" class="result-item" data-id="${p.id}">
                         <span>
-                            <b class="sku-no">${esc(p.sku)}</b>
+                            <b class="sku-no"${p.catalog?.excel_no ? ` data-no="${esc(p.catalog.excel_no)}"` : ''}>${esc(p.sku)}</b>
                             <small>${summary}</small>
                         </span>
                         <strong class="${p.qty <= 0 || (p.min_qty > 0 && p.qty <= p.min_qty) ? 'qty-low' : ''}">${p.qty.toLocaleString('en-US')} ชิ้น</strong>
@@ -502,7 +502,7 @@ foreach ($completeCatalog as $entry) {
                 row.append(typeCell);
                 const skuCell = transactionCell('');
                 skuCell.className = 'font-semibold';
-                const skuText = document.createElement('span'); skuText.className = 'sku-no'; skuText.textContent = transaction.sku;
+                const skuText = document.createElement('span'); skuText.className = 'sku-no'; if (transaction.no) skuText.dataset.no = transaction.no; skuText.textContent = transaction.sku;
                 skuCell.append(skuText);
                 row.append(skuCell);
 
@@ -1162,32 +1162,77 @@ foreach ($completeCatalog as $entry) {
                 openQrLabels(pendingQrProductIds, printSettings);
             });
 
-            document.querySelectorAll('.min-stock-form').forEach((form) => {
-                form.addEventListener('submit', async (e) => {
+            const minStockDialog = $('minStockDialog');
+            if (minStockDialog) {
+                const minStockInput = $('minStockInput');
+                const minStockPreview = $('minStockPreview');
+                let minStockTarget = null;
+                const updateMinPreview = () => {
+                    const qty = Number(minStockTarget?.dataset.qty || 0);
+                    const min = Math.max(0, Math.floor(Number(minStockInput.value) || 0));
+                    const [cls, label] = qty <= 0 ? ['badge-error', 'หมดสต๊อก']
+                        : (min > 0 && qty <= min ? ['badge-warning', 'ใกล้หมด'] : ['badge-success', min > 0 ? 'ปกติ' : 'ปกติ (ไม่ตั้งจุดเตือน)']);
+                    minStockPreview.className = 'badge ' + cls;
+                    minStockPreview.textContent = label;
+                    document.querySelectorAll('[data-min-preset]').forEach((b) => b.classList.toggle('btn-active', Number(b.dataset.minPreset) === min && minStockInput.value !== ''));
+                };
+                document.querySelectorAll('.min-stock-btn').forEach((button) => {
+                    button.addEventListener('click', () => {
+                        minStockTarget = button;
+                        const d = button.dataset;
+                        $('minStockSku').textContent = d.sku;
+                        if (d.no) $('minStockSku').dataset.no = d.no; else delete $('minStockSku').dataset.no;
+                        $('minStockSize').textContent = d.size;
+                        $('minStockMaterial').textContent = d.material;
+                        $('minStockUnit').textContent = d.unit;
+                        $('minStockQty').textContent = Number(d.qty).toLocaleString('en-US') + ' ' + d.unit;
+                        $('minStockMsg').textContent = '';
+                        minStockInput.value = d.min;
+                        $('saveMinStock').disabled = false;
+                        updateMinPreview();
+                        minStockDialog.showModal();
+                        minStockInput.select();
+                    });
+                });
+                minStockInput.addEventListener('input', updateMinPreview);
+                document.querySelectorAll('[data-min-step]').forEach((b) => b.addEventListener('click', () => {
+                    minStockInput.value = Math.max(0, (Math.floor(Number(minStockInput.value) || 0)) + Number(b.dataset.minStep));
+                    updateMinPreview();
+                }));
+                document.querySelectorAll('[data-min-preset]').forEach((b) => b.addEventListener('click', () => {
+                    minStockInput.value = b.dataset.minPreset;
+                    updateMinPreview();
+                }));
+                ['closeMinStockDialog', 'cancelMinStock'].forEach((id) => $(id).addEventListener('click', () => minStockDialog.close()));
+                $('minStockForm').addEventListener('submit', async (e) => {
                     e.preventDefault();
-                    const button = form.querySelector('button[type="submit"]');
-                    const minQty = Number(form.elements.min_qty.value);
-                    button.disabled = true;
+                    const minQty = Number(minStockInput.value);
+                    if (!Number.isInteger(minQty) || minQty < 0) {
+                        $('minStockMsg').textContent = 'กรุณาใส่จุดเตือนเป็นจำนวนเต็มตั้งแต่ 0 ขึ้นไป';
+                        return;
+                    }
+                    const saveButton = $('saveMinStock');
+                    saveButton.disabled = true;
                     try {
                         const response = await fetch('api.php', {
                             method: 'POST',
                             headers: { 'Content-Type': 'application/json' },
                             body: JSON.stringify({
                                 action: 'update_min_qty',
-                                product_id: Number(form.dataset.productId),
+                                product_id: Number(minStockTarget.dataset.productId),
                                 min_qty: minQty,
-                                csrf_token: form.elements.csrf_token.value
+                                csrf_token: stockCsrfToken
                             })
                         });
                         const json = await response.json();
                         if (!response.ok) throw new Error(json.error || 'บันทึกจุดเตือนไม่สำเร็จ');
                         location.reload();
                     } catch (error) {
-                        button.disabled = false;
-                        window.appAlert(error.message);
+                        saveButton.disabled = false;
+                        $('minStockMsg').textContent = error.message;
                     }
                 });
-            });
+            }
 
             function openQrLabels(productIds, labelSettings = qrLabelSettings) {
                 const message = $('qrLabelMsg');

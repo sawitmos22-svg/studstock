@@ -224,7 +224,7 @@
                 <tbody>
                     <?php foreach ($productRows as $row): ?>
                         <tr>
-                            <td><strong class="product-editor-sku sku-no"><?= h($row['sku']) ?></strong></td>
+                            <td><strong class="product-editor-sku sku-no"<?= sku_no_attr((string) $row['sku']) ?>><?= h($row['sku']) ?></strong></td>
                             <td><?= h($row['jde'] ?: '-') ?></td>
                             <td><span><strong><?= h($row['size_mm']) ?></strong><small class="subcell"><?= h($row['grade']) ?></small></span></td>
                             <td><?= h($row['shelf_location'] ?: '-') ?></td>

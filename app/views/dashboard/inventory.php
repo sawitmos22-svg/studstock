@@ -130,11 +130,19 @@
                                                 <div class="text-xs text-base-content/60 sm:text-right">
                                                     <span class="mr-1">จุดเตือน</span>
                                                     <?php if ($manager && $product): ?>
-                                                        <form class="min-stock-form join mt-1" data-product-id="<?= (int) $product['id'] ?>">
-                                                            <input type="hidden" name="csrf_token" value="<?= h($csrfToken) ?>">
-                                                            <input class="input input-sm join-item w-20" name="min_qty" type="number" min="0" inputmode="numeric" value="<?= $minQty ?>" aria-label="จุดเตือน <?= h($entry['sku']) ?>">
-                                                            <button class="btn btn-sm join-item" type="submit">บันทึก</button>
-                                                        </form>
+                                                        <button type="button" class="min-stock-btn btn btn-sm mt-1 gap-1.5 <?= $minQty > 0 ? 'btn-outline' : 'btn-ghost border-dashed border-base-content/30' ?>"
+                                                            data-product-id="<?= (int) $product['id'] ?>"
+                                                            data-sku="<?= h($entry['sku']) ?>"
+                                                            data-no="<?= h((string) $entry['excel_no']) ?>"
+                                                            data-size="<?= h($entry['display_size'] ?: '-') ?>"
+                                                            data-material="<?= h($entry['material_line'] ?: '') ?>"
+                                                            data-qty="<?= (int) $qty ?>"
+                                                            data-min="<?= (int) $minQty ?>"
+                                                            data-unit="<?= h($unitLabel) ?>"
+                                                            aria-label="ตั้งจุดเตือน No. <?= h($entry['sku']) ?>">
+                                                            <i class="fa-solid fa-bell text-xs" aria-hidden="true"></i>
+                                                            <?= $minQty > 0 ? number_format($minQty) : 'ตั้งจุดเตือน' ?>
+                                                        </button>
                                                     <?php elseif ($minQty === null): ?>
                                                         <b>-</b>
                                                     <?php else: ?>
@@ -230,7 +238,7 @@
                                     <div class="low-item">
                                         <span class="warning-icon"><i class="fa-solid fa-triangle-exclamation text-sm" aria-hidden="true"></i></span>
                                         <div>
-                                            <b class="sku-no"><?= h($p['sku']) ?></b>
+                                            <b class="sku-no"<?= sku_no_attr((string) $p['sku']) ?>><?= h($p['sku']) ?></b>
                                             <small><?= h($p['size_mm']) ?> · <?= h($p['grade']) ?></small>
                                         </div>
                                         <strong><?= number_format($p['qty']) ?> ชิ้น</strong>

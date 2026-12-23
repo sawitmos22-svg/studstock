@@ -31,7 +31,7 @@
                                     <td><?= h($request['requester_full_name']) ?><small class="subcell"><?= h($request['requester_username']) ?></small></td>
                                     <td><?= $request['request_type'] === 'OUT' ? 'เบิกออก' : ($request['request_type'] === 'IN' ? 'รับเข้า' : 'ปรับยอด') ?></td>
                                     <td>
-                                        <b class="sku-no"><?= h($request['sku']) ?></b>
+                                        <b class="sku-no"<?= sku_no_attr((string) $request['sku']) ?>><?= h($request['sku']) ?></b>
                                         <small class="subcell"><?= h($request['description'] ?: ($request['size_mm'] . ' × ' . $request['length_mm'] . ' mm · ' . $request['grade'])) ?></small>
                                     </td>
                                     <td><?= number_format($request['qty']) ?> ชิ้น</td>

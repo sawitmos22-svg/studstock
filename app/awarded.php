@@ -385,3 +385,47 @@ function loadAwardedItems(): array
         fclose($file);
     }
 }
+
+/**
+ * "No." of each item in the stock list (awarded catalog), keyed by lower-case SKU.
+ */
+function awardedNoBySku(): array
+{
+    static $map = null;
+    if ($map !== null) {
+        return $map;
+    }
+    $map = [];
+    [$headers, $items] = loadAwardedItems();
+    $indexes = awardedHeaderIndexes($headers);
+    $value = static function (array $item, string $key) use ($indexes): string {
+        $index = $indexes[$key] ?? null;
+        return $index === null ? '' : trim((string) ($item[$index] ?? ''));
+    };
+    foreach ($items as $item) {
+        $sku = strtolower(awardedCatalogSku($value($item, 'partnumber'), $value($item, 'jde')));
+        $no = $value($item, 'no.');
+        if ($sku !== '' && $no !== '' && !isset($map[$sku])) {
+            $map[$sku] = $no;
+        }
+    }
+    return $map;
+}
+
+/** data-no attribute for a .sku-no element, so it reads "No. 12 · <sku>". */
+function sku_no_attr(string $sku): string
+{
+    $no = awardedNoBySku()[strtolower($sku)] ?? '';
+    return $no === '' ? '' : ' data-no="' . htmlspecialchars($no, ENT_QUOTES, 'UTF-8') . '"';
+}
+
+/** Adds 'no' to rows that carry a 'sku' (API responses). */
+function with_sku_no(array $rows): array
+{
+    $map = awardedNoBySku();
+    foreach ($rows as &$row) {
+        $row['no'] = $map[strtolower((string) ($row['sku'] ?? ''))] ?? '';
+    }
+    unset($row);
+    return $rows;
+}

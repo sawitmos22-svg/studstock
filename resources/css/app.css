@@ -130,8 +130,8 @@
     .page-head { @apply mb-4 flex flex-wrap items-end justify-between gap-3; }
     .page-head h1 { @apply text-2xl font-bold leading-tight sm:text-3xl; }
 
-    /* SKU numbers are shown as "No. 1000020320" */
-    .sku-no::before { content: "No. "; font-weight: 500; opacity: .75; }
+    /* Stock-list number before the SKU: "No. 12 · 1000020320" */
+    .sku-no[data-no]::before { content: "No. " attr(data-no) " · "; font-weight: 500; opacity: .75; }
 
     /* Theme picker: each option carries its own data-theme, so it previews that theme's colours */
     .theme-option { @apply grid min-h-16 cursor-pointer gap-2 rounded-xl border-2 border-base-content/15 bg-base-100 p-3 text-left text-base-content; }

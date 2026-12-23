@@ -46,7 +46,7 @@
                                             <?= $r['txn_type'] === 'OUT' ? 'เบิกออก' : ($r['txn_type'] === 'IN' ? 'รับเข้า' : 'ปรับยอด') ?>
                                         </span>
                                     </td>
-                                    <td class="font-semibold"><span class="sku-no"><?= h($r['sku']) ?></span></td>
+                                    <td class="font-semibold"><span class="sku-no"<?= sku_no_attr((string) $r['sku']) ?>><?= h($r['sku']) ?></span></td>
                                     <td class="tabular-nums lg:text-right">
                                         <?= number_format($r['qty']) ?>
                                         <?php if ($r['note'] !== ''): ?>

@@ -55,7 +55,7 @@
                 row.append(requestCell(type));
 
                 const product = requestCell('');
-                const productSku = document.createElement('b'); productSku.className = 'sku-no'; productSku.textContent = request.sku;
+                const productSku = document.createElement('b'); productSku.className = 'sku-no'; if (request.no) productSku.dataset.no = request.no; productSku.textContent = request.sku;
                 product.append(productSku);
                 requestSubcell(product, request.description || `${request.size_mm} × ${request.length_mm} mm · ${request.grade}`);
                 row.append(product);

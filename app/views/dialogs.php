@@ -131,6 +131,54 @@
             <form method="dialog" class="modal-backdrop"><button aria-label="ปิด">ปิด</button></form>
         </dialog>
 
+        <?php if ($manager): ?>
+        <dialog id="minStockDialog" class="modal modal-bottom sm:modal-middle" aria-labelledby="minStockTitle">
+            <form id="minStockForm" class="modal-box w-full max-w-md">
+                <div class="panel-head">
+                    <div>
+                        <h2 id="minStockTitle"><i class="fa-solid fa-bell mr-1 text-warning" aria-hidden="true"></i> ตั้งจุดเตือน</h2>
+                        <p>ระบบจะเตือน "ใกล้หมด" เมื่อคงเหลือเท่ากับหรือต่ำกว่าจุดนี้</p>
+                    </div>
+                    <button class="btn btn-ghost btn-sm" id="closeMinStockDialog" type="button" aria-label="ปิดหน้าต่าง"><i class="fa-solid fa-xmark text-lg" aria-hidden="true"></i></button>
+                </div>
+
+                <div class="my-3 rounded-box border border-base-300 bg-base-200/50 p-3">
+                    <b class="sku-no block text-heading" id="minStockSku"></b>
+                    <span class="block font-semibold" id="minStockSize"></span>
+                    <small class="block text-base-content/60" id="minStockMaterial"></small>
+                    <div class="mt-2 flex items-center justify-between text-sm">
+                        <span class="text-base-content/70">คงเหลือตอนนี้</span>
+                        <b class="tabular-nums" id="minStockQty"></b>
+                    </div>
+                </div>
+
+                <label class="mb-1 block text-sm font-semibold" for="minStockInput">จุดเตือน (<span id="minStockUnit"></span>)</label>
+                <div class="join w-full">
+                    <button class="btn join-item" type="button" data-min-step="-1" aria-label="ลดจุดเตือน"><i class="fa-solid fa-minus" aria-hidden="true"></i></button>
+                    <input id="minStockInput" class="input join-item w-full text-center text-lg tabular-nums" name="min_qty" type="number" min="0" step="1" inputmode="numeric" required>
+                    <button class="btn join-item" type="button" data-min-step="1" aria-label="เพิ่มจุดเตือน"><i class="fa-solid fa-plus" aria-hidden="true"></i></button>
+                </div>
+                <div class="mt-2 flex flex-wrap gap-1.5" id="minStockPresets" aria-label="ค่าที่ใช้บ่อย">
+                    <?php foreach ([0, 10, 20, 50, 100, 200, 500] as $preset): ?>
+                        <button class="btn btn-xs btn-outline" type="button" data-min-preset="<?= $preset ?>"><?= $preset === 0 ? 'ไม่เตือน' : number_format($preset) ?></button>
+                    <?php endforeach; ?>
+                </div>
+
+                <div class="mt-3 flex items-center gap-2 text-sm" role="status" aria-live="polite">
+                    <span class="text-base-content/70">สถานะหลังบันทึก</span>
+                    <span class="badge" id="minStockPreview"></span>
+                </div>
+                <div id="minStockMsg" class="mt-2 text-sm text-error empty:hidden" role="alert"></div>
+
+                <div class="modal-action mt-4">
+                    <button class="btn btn-ghost" type="button" id="cancelMinStock">ยกเลิก</button>
+                    <button class="btn btn-primary" type="submit" id="saveMinStock"><i class="fa-solid fa-floppy-disk" aria-hidden="true"></i> บันทึกจุดเตือน</button>
+                </div>
+            </form>
+            <form method="dialog" class="modal-backdrop"><button aria-label="ปิด">ปิด</button></form>
+        </dialog>
+        <?php endif; ?>
+
         <dialog id="clearStockDialog" class="modal modal-bottom sm:modal-middle">
             <form id="clearStockForm" class="modal-box w-full max-w-lg">
                 <div class="panel-head">
