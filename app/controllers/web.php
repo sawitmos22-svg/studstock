@@ -597,11 +597,20 @@ if ($page === 'product_edit') {
         $productQuery = 'SELECT id, sku, size_mm, grade, jde, shelf_location, qty, min_qty, active
                          FROM products'
             . $productWhereSql
-            . ' ORDER BY active DESC, sku LIMIT ' . $productPageSize
-            . ' OFFSET ' . $productOffset;
+            . ' ORDER BY active DESC, sku';
         $listProducts = db()->prepare($productQuery);
         $listProducts->execute($productEditorParams);
+        // Sort like the stock list: by "No." from the catalog, items without one last.
+        $productNoBySku = awardedNoBySku();
         $productRows = $listProducts->fetchAll();
+        $productNoKey = static function (array $row) use ($productNoBySku): float {
+            $no = $productNoBySku[strtolower((string) $row['sku'])] ?? '';
+            return is_numeric($no) ? (float) $no : INF;
+        };
+        usort($productRows, static fn(array $a, array $b): int =>
+            [(int) $b['active'], $productNoKey($a), (string) $a['sku']]
+            <=> [(int) $a['active'], $productNoKey($b), (string) $b['sku']]);
+        $productRows = array_slice($productRows, $productOffset, $productPageSize);
         $productEditorQueryParams = [];
         if ($productSearch !== '') {
             $productEditorQueryParams['product_search'] = $productSearch;
