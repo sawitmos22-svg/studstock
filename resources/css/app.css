@@ -333,7 +333,52 @@ html:not([data-theme="studbolt"]) {
     }
 }
 
+/* Loading animation (markup and logic in public/assets/app.js) */
+.page-loader { position: fixed; inset: 0; z-index: 100; display: none; pointer-events: none; }
+.page-loader.is-tab, .page-loader.is-page { display: block; }
+.page-loader-bar {
+    position: absolute;
+    inset: 0 0 auto;
+    height: 4px;
+    background: var(--color-primary);
+    box-shadow: 0 0 0 1px color-mix(in oklab, var(--color-base-100) 60%, transparent);
+    transform-origin: left;
+}
+.is-tab .page-loader-bar { animation: loader-tab 0.5s ease-out both; }
+.is-page .page-loader-bar { animation: loader-page 8s cubic-bezier(0.05, 0.8, 0.2, 1) both; }
+.page-loader-box { display: none; }
+/* The spinner waits a moment, so fast pages show only the bar */
+.is-page .page-loader-box {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    display: grid;
+    justify-items: center;
+    gap: 10px;
+    padding: 20px 28px;
+    translate: -50% -50%;
+    border: 1px solid var(--color-base-300);
+    border-radius: var(--radius-box);
+    background: var(--color-base-100);
+    color: var(--color-base-content);
+    font-size: 14px;
+    font-weight: 500;
+    box-shadow: 0 12px 40px rgb(0 0 0 / 0.25);
+    animation: loader-fade 0.18s 0.15s ease-out both;
+}
+.page-loader-box .loading { color: var(--color-primary); }
+.dash-section, body:not(.page-dashboard) #appMain { animation: loader-fade 0.25s ease-out; }
+@keyframes loader-fade { from { opacity: 0; } }
+@keyframes loader-tab { 0% { transform: scaleX(0); } 70% { transform: scaleX(1); opacity: 1; } 100% { transform: scaleX(1); opacity: 0; } }
+@keyframes loader-page { from { transform: scaleX(0.05); } to { transform: scaleX(0.95); } }
+@media (prefers-reduced-motion: reduce) {
+    .dash-section, body:not(.page-dashboard) #appMain, .is-page .page-loader-box { animation: none; }
+    .is-tab .page-loader-bar { display: none; }
+    .is-page .page-loader-bar { animation: none; }
+}
+
 @media print {
+    .page-loader { display: none !important; }
     /* dark themes must not print a dark page */
     /* daisyUI fades the page colour while a dialog is open; without this the fade itself gets printed */
     html { transition: none !important; color-scheme: light !important; }

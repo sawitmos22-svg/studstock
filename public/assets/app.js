@@ -51,6 +51,66 @@
         else window.scrollTo(0, 0);
     }
 
+    /* ---------- loading animation: bar on tab changes, bar + spinner while another page loads ---------- */
+    var loader = document.createElement('div');
+    loader.className = 'page-loader';
+    loader.setAttribute('role', 'status');
+    loader.innerHTML = '<span class="page-loader-bar" aria-hidden="true"></span>'
+        + '<span class="page-loader-box"><span class="loading loading-spinner loading-lg" aria-hidden="true"></span><span class="page-loader-text"></span></span>';
+    body.appendChild(loader);
+    var loaderTimer = 0;
+    var downloadUntil = 0;
+
+    function hideLoader() {
+        window.clearTimeout(loaderTimer);
+        loader.classList.remove('is-tab', 'is-page');
+        loader.querySelector('.page-loader-text').textContent = '';
+    }
+
+    function showTabLoader() {
+        if (loader.classList.contains('is-page')) return;
+        hideLoader();
+        void loader.offsetWidth; // restart the animation when tabs are tapped quickly
+        loader.classList.add('is-tab');
+        loaderTimer = window.setTimeout(hideLoader, 500);
+    }
+
+    function showPageLoader() {
+        if (Date.now() < downloadUntil || loader.classList.contains('is-page')) return;
+        hideLoader();
+        loader.classList.add('is-page');
+        loader.querySelector('.page-loader-text').textContent = 'กำลังโหลด…';
+        // The page never left (stopped or offline): do not leave the spinner on screen.
+        loaderTimer = window.setTimeout(hideLoader, 15000);
+    }
+
+    // CSV / Excel exports download a file and stay on this page.
+    function isDownload(url) {
+        return url.searchParams.has('export');
+    }
+
+    // Bubble phase on window: links and forms already handled by a script have defaultPrevented set.
+    window.addEventListener('click', function (event) {
+        if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        var link = event.target.closest && event.target.closest('a[href]');
+        if (!link || link.hasAttribute('download') || (link.target && link.target !== '_self')) return;
+        var url = new URL(link.href, window.location.href);
+        if (url.origin !== window.location.origin) return;
+        if (isDownload(url)) { downloadUntil = Date.now() + 3000; return; }
+        if (url.pathname === window.location.pathname && url.search === window.location.search && url.hash) return;
+        showPageLoader();
+    });
+    window.addEventListener('submit', function (event) {
+        var form = event.target;
+        if (event.defaultPrevented || form.getAttribute('method') === 'dialog') return;
+        if (form.querySelector('[name="export"]')) { downloadUntil = Date.now() + 3000; return; }
+        showPageLoader();
+    });
+    // Also covers location.reload() after saving.
+    window.addEventListener('beforeunload', showPageLoader);
+    // Back button: the page can come back from memory with the spinner still on.
+    window.addEventListener('pageshow', function (event) { if (event.persisted) hideLoader(); });
+
     function closeDrawer() {
         var toggle = document.getElementById('appDrawer');
         if (toggle) toggle.checked = false;
@@ -88,6 +148,7 @@
             event.stopPropagation();
             closeDrawer();
             if (window.location.hash !== url.hash) history.pushState(null, '', url.hash);
+            showTabLoader();
             show(r);
             if (link.hasAttribute('data-nav-scan')) startScan();
             else if (link.hasAttribute('data-nav-search')) focusSearch();
@@ -102,6 +163,7 @@
             if (!row || event.target.closest('button, input, form, a')) return;
             window.setTimeout(function () {
                 if (window.location.hash !== '#issue') history.pushState(null, '', '#issue');
+                showTabLoader();
                 show(route('#issue'), true);
                 var form = document.getElementById('txnForm');
                 if (form) form.scrollIntoView({ block: 'start' });
