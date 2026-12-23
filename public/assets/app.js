@@ -51,7 +51,7 @@
         else window.scrollTo(0, 0);
     }
 
-    /* ---------- loading animation: bar on tab changes, bar + spinner while another page loads ---------- */
+    /* ---------- loading animation: bar + spinner, brief on tab changes, until arrival when another page loads ---------- */
     var loader = document.createElement('div');
     loader.className = 'page-loader';
     loader.setAttribute('role', 'status');
@@ -60,6 +60,7 @@
     body.appendChild(loader);
     var loaderTimer = 0;
     var downloadUntil = 0;
+    var ARRIVING = 'studbolt.pageLoading';
 
     function hideLoader() {
         window.clearTimeout(loaderTimer);
@@ -72,6 +73,7 @@
         hideLoader();
         void loader.offsetWidth; // restart the animation when tabs are tapped quickly
         loader.classList.add('is-tab');
+        loader.querySelector('.page-loader-text').textContent = 'กำลังโหลด…';
         loaderTimer = window.setTimeout(hideLoader, 500);
     }
 
@@ -80,9 +82,18 @@
         hideLoader();
         loader.classList.add('is-page');
         loader.querySelector('.page-loader-text').textContent = 'กำลังโหลด…';
+        try { sessionStorage.setItem(ARRIVING, '1'); } catch (e) {}
         // The page never left (stopped or offline): do not leave the spinner on screen.
         loaderTimer = window.setTimeout(hideLoader, 15000);
     }
+
+    // Arriving from another page: let the spinner fade out here, so it is visible on fast connections too.
+    try {
+        if (sessionStorage.getItem(ARRIVING)) {
+            sessionStorage.removeItem(ARRIVING);
+            showTabLoader();
+        }
+    } catch (e) {}
 
     // CSV / Excel exports download a file and stay on this page.
     function isDownload(url) {
@@ -154,7 +165,7 @@
             else if (link.hasAttribute('data-nav-search')) focusSearch();
         }, true);
 
-        window.addEventListener('popstate', function () { show(route(window.location.hash)); });
+        window.addEventListener('popstate', function () { showTabLoader(); show(route(window.location.hash)); });
         window.addEventListener('hashchange', function () { show(route(window.location.hash)); });
 
         // Tapping a product card in the stock list opens the transaction form.
