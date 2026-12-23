@@ -36,11 +36,11 @@
                                     </td>
                                     <td><?= number_format($request['qty']) ?> ชิ้น</td>
                                     <td><?= number_format($request['current_qty']) ?> ชิ้น</td>
-                                    <td>
+                                    <td class="request-detail">
                                         <?php if ($request['job_ref'] !== ''): ?>
-                                            <small class="subcell">ใบงาน: <?= h($request['job_ref']) ?></small>
+                                            <small class="subcell">ใบงาน: <b><?= h($request['job_ref']) ?></b></small>
                                         <?php endif; ?>
-                                        <?= h($request['note'] !== '' ? $request['note'] : '-') ?>
+                                        <b class="request-note"><?= h($request['note'] !== '' ? $request['note'] : '-') ?></b>
                                     </td>
                                     <td>
                                         <div class="stock-request-actions">

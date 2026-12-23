@@ -426,3 +426,12 @@ html:not([data-theme="studbolt"]) {
   [data-theme]:not([data-theme="studbolt"]) .login-hero { background-image: none; }
 }
 html:not([data-theme="studbolt"]) .login-hero .text-accent { color: var(--shell-content); }
+
+/* Pending-request details: job ref and note stand out. */
+.request-detail b {
+    font-weight: 700;
+    color: var(--color-base-content);
+}
+.request-detail .request-note {
+    display: block;
+}

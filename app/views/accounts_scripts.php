@@ -64,8 +64,18 @@
                 row.append(requestCell(`${Number(request.current_qty).toLocaleString('en-US')} ชิ้น`));
 
                 const details = requestCell('');
-                if (request.job_ref) requestSubcell(details, `ใบงาน: ${request.job_ref}`);
-                const note = document.createTextNode(request.note || '-');
+                details.classList.add('request-detail');
+                if (request.job_ref) {
+                    const jobRef = document.createElement('small');
+                    jobRef.className = 'subcell';
+                    const jobRefValue = document.createElement('b');
+                    jobRefValue.textContent = request.job_ref;
+                    jobRef.append('ใบงาน: ', jobRefValue);
+                    details.append(jobRef);
+                }
+                const note = document.createElement('b');
+                note.className = 'request-note';
+                note.textContent = request.note || '-';
                 details.append(note);
                 row.append(details);
 
