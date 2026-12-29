@@ -11,7 +11,7 @@ declare(strict_types=1);
 use PHPMailer\PHPMailer\PHPMailer;
 
 // Copied on every notification unless mail_config.php sets its own 'cc' ([] = nobody).
-const DEFAULT_NOTIFICATION_CC = ['technical@kawnatech.co.th', 'kewalee.t@kawnatech.co.th'];
+const DEFAULT_NOTIFICATION_CC = ['technical@kawnatech.co.th', 'kewalee.t@kawnatech.co.th', 'team@kawnatech.co.th'];
 
 // Attached certificates in one email; mail servers commonly refuse messages above 20-25 MB once encoded.
 const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
