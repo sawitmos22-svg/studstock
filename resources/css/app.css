@@ -51,6 +51,7 @@
 @source "../../app/controllers";
 @source "../../index.php";
 @source "../../setup.php";
+@source "../../public/assets/session-guard.js";
 
 @theme {
     --font-sans: "Prompt", ui-sans-serif, system-ui, sans-serif;

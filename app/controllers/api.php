@@ -1,4 +1,5 @@
 <?php
+require dirname(__DIR__) . '/session_store.php';
 require dirname(__DIR__) . '/config.php';
 require dirname(__DIR__) . '/security.php';
 require dirname(__DIR__) . '/security_headers.php';

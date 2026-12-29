@@ -7,3 +7,4 @@
 /_backups/
 /app/mail_config.php
 /app/data/certs/
+/app/data/sessions/
