@@ -4,6 +4,7 @@ require dirname(__DIR__) . '/security.php';
 require dirname(__DIR__) . '/security_headers.php';
 require dirname(__DIR__) . '/awarded.php';
 require dirname(__DIR__) . '/qr_settings.php';
+require dirname(__DIR__) . '/certificates.php';
 require dirname(__DIR__) . '/mailer.php';
 
 header('Content-Type: application/json; charset=utf-8');
@@ -19,7 +20,7 @@ const MAX_IMPORT_PRODUCTS = 10000;
 
 $u = $_SESSION['user'];
 $isImportRequest = $_SERVER['REQUEST_METHOD'] === 'POST'
-    && ($_POST['action'] ?? '') === 'import_products';
+    && in_array($_POST['action'] ?? '', ['import_products', 'save_certificate'], true);
 $data = $isImportRequest
     ? $_POST
     : (json_decode(file_get_contents('php://input'), true) ?? []);
@@ -1482,6 +1483,49 @@ try {
 
         $pdo->commit();
         respond(['ok' => true, 'changed' => (bool) $changes]);
+    }
+
+    if (($data['action'] ?? '') === 'product_certificates') {
+        $productId = filter_var($data['product_id'] ?? null, FILTER_VALIDATE_INT);
+        $findProduct = db()->prepare(
+            'SELECT size_mm, diameter_mm, length_mm, grade, description, short_description, coating FROM products WHERE id = ? LIMIT 1'
+        );
+        $findProduct->execute([$productId === false ? 0 : $productId]);
+        $product = $findProduct->fetch();
+        if (!$product) {
+            respond(['error' => 'ไม่พบสินค้า'], 404);
+        }
+        respond(['ok' => true, 'certificates' => certificatesForProduct(db(), $product)]);
+    }
+
+    if (($data['action'] ?? '') === 'save_certificate') {
+        if ($u['role'] !== 'manager') {
+            respond(['error' => 'เฉพาะผู้จัดการเท่านั้น'], 403);
+        }
+        $upload = $_FILES['file'] ?? null;
+        if (!is_array($upload) || ($upload['error'] ?? null) !== UPLOAD_ERR_OK) {
+            respond(['error' => 'อัปโหลดไฟล์ใบเซอร์ไม่สำเร็จ'], 422);
+        }
+        try {
+            $meta = normalizeCertificateMeta(json_decode((string) ($data['meta'] ?? ''), true));
+        } catch (InvalidArgumentException $exception) {
+            respond(['error' => $exception->getMessage()], 422);
+        }
+        $pdo = db();
+        respond(['ok' => true, 'id' => saveCertificate($pdo, $meta, $upload['tmp_name'], (string) $u['full_name'])]);
+    }
+
+    if (($data['action'] ?? '') === 'set_certificate_active') {
+        if ($u['role'] !== 'manager') {
+            respond(['error' => 'เฉพาะผู้จัดการเท่านั้น'], 403);
+        }
+        $poNo = $data['po_no'] ?? '';
+        if (!is_string($poNo) || $poNo === '' || !certificateTablesExist(db())) {
+            respond(['error' => 'ไม่พบใบเซอร์'], 422);
+        }
+        db()->prepare('UPDATE certificates SET active = ? WHERE po_no = ?')
+            ->execute([(int) ($data['active'] ?? 0) === 1 ? 1 : 0, $poNo]);
+        respond(['ok' => true]);
     }
 
     if (($data['action'] ?? '') === 'save_qr_label_settings') {

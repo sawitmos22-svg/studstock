@@ -118,6 +118,7 @@
     .muted { @apply text-base-content/60; }
     .eyebrow { @apply text-xs font-semibold tracking-[0.14em] text-primary uppercase; }
     .subcell { @apply block text-xs text-base-content/55; }
+    .cert-print-frame { @apply pointer-events-none fixed right-0 bottom-0 size-px border-0 opacity-0; }
     .small-note { @apply text-sm text-base-content/70; }
 
     /* Card used for every page section */

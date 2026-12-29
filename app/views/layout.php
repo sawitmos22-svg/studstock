@@ -9,6 +9,7 @@ $pageTitles = [
     'accounts' => 'บัญชีผู้ใช้และคำขออนุมัติ',
     'product_edit' => 'แก้ไขรายการสินค้า',
     'qr_settings' => 'ตั้งค่าฉลาก QR',
+    'certificates' => 'ใบเซอร์ stud และ nut',
 ];
 $icon = static function (string $name, string $class = 'size-5'): string {
     // Font Awesome Free 7 (solid), served from public/assets/vendor/fontawesome
@@ -64,6 +65,9 @@ $icon = static function (string $name, string $class = 'size-5'): string {
         <script src="<?= h(APP_PUBLIC_BASE) ?>assets/vendor/qrcodejs/qrcode.min.js" integrity="sha384-3zSEDfvllQohrq0PHL1fOXJuC/jSOO34H46t6UQfobFOmxE5BpjjaIJY5F2/bMnU" defer></script>
     <?php endif; ?>
     <script src="<?= h(APP_PUBLIC_BASE) ?>assets/app.js?v=<?= (int) filemtime(__DIR__ . '/../../public/assets/app.js') ?>" defer></script>
+    <?php if ($page === 'dashboard'): ?>
+        <script src="<?= h(APP_PUBLIC_BASE) ?>assets/cert-issue.js?v=<?= (int) filemtime(__DIR__ . '/../../public/assets/cert-issue.js') ?>" defer></script>
+    <?php endif; ?>
 </head>
 <body class="min-h-dvh bg-base-200 text-base-content page-<?= h($page) ?> role-<?= $roleKey ?> <?= $manager ? 'manager-view' : ($stockStaff ? 'stock-staff-view' : 'employee-view') ?>" data-page="<?= h($page) ?>" data-default-tab="<?= $canViewStock ? 'home' : 'issue' ?>">
 <?php require __DIR__ . '/theme_picker.php'; ?>
@@ -111,6 +115,7 @@ $icon = static function (string $name, string $class = 'size-5'): string {
                     <li><a href="index.php?page=accounts#accounts"><?= $icon('users') ?> บัญชีผู้ใช้และประวัติ</a></li>
                     <li><a class="<?= $page === 'product_edit' ? 'menu-active' : '' ?>" href="index.php?page=product_edit"><?= $icon('edit') ?> แก้ไขรายการสินค้า</a></li>
                     <li><a class="<?= $page === 'qr_settings' ? 'menu-active' : '' ?>" href="index.php?page=qr_settings"><?= $icon('tags') ?> ตั้งค่าฉลาก QR</a></li>
+                    <li><a class="<?= $page === 'certificates' ? 'menu-active' : '' ?>" href="index.php?page=certificates"><?= $icon('certificate') ?> ใบเซอร์ stud และ nut</a></li>
                     <li><a href="?export=products"><?= $icon('download') ?> ส่งออกสินค้าทั้งหมด (CSV)</a></li>
                 <?php endif; ?>
             </ul>

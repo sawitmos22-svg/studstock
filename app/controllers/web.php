@@ -4,6 +4,7 @@ require dirname(__DIR__) . '/security.php';
 require dirname(__DIR__) . '/security_headers.php';
 require dirname(__DIR__) . '/awarded.php';
 require dirname(__DIR__) . '/qr_settings.php';
+require dirname(__DIR__) . '/certificates.php';
 define('APP_BOOTSTRAPPED', true);
 
 $_SESSION['csrf_token'] ??= bin2hex(random_bytes(32));
@@ -105,6 +106,10 @@ $stockStaff = $u['role'] === 'stock_staff';
 $canViewStock = $manager || $stockStaff;
 $page = $_GET['page'] ?? 'dashboard';
 
+if (isset($_GET['cert'])) {
+    streamCertificate(db(), $_GET['cert']);
+}
+
 if ($page === 'accounts' && !$manager) {
     http_response_code(403);
     exit('ไม่มีสิทธิ์เข้าถึง');
@@ -113,11 +118,15 @@ if ($page === 'product_edit' && !$manager) {
     http_response_code(403);
     exit('ไม่มีสิทธิ์เข้าถึง');
 }
+if ($page === 'certificates' && !$manager) {
+    http_response_code(403);
+    exit('ไม่มีสิทธิ์เข้าถึง');
+}
 if ($page === 'qr_settings' && !$manager) {
     http_response_code(403);
     exit('ไม่มีสิทธิ์เข้าถึง');
 }
-if (!in_array($page, ['dashboard', 'accounts', 'product_edit', 'qr_settings'], true)) {
+if (!in_array($page, ['dashboard', 'accounts', 'product_edit', 'qr_settings', 'certificates'], true)) {
     http_response_code(404);
     exit('ไม่พบหน้าที่ต้องการ');
 }
@@ -627,6 +636,13 @@ if ($page === 'product_edit') {
 
     require dirname(__DIR__) . '/views/layout.php';
     require dirname(__DIR__) . '/views/product_edit.php';
+    exit;
+}
+
+if ($page === 'certificates') {
+    $certificateFiles = certificateFiles(db());
+    require dirname(__DIR__) . '/views/layout.php';
+    require dirname(__DIR__) . '/views/certificates_page.php';
     exit;
 }
 

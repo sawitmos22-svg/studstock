@@ -419,6 +419,7 @@ foreach ($completeCatalog as $entry) {
                     <span class="badge ${selectedStatusClass}" data-selected-stock-status>${selectedStatusText}</span>
                 </div>
             `;
+            window.showCertificates?.(selected.id);
             $('txnMsg').textContent = '';
             if ($('search')) $('search').value = selected.sku;
             if ($('inventorySearch')) $('inventorySearch').value = selected.sku;
@@ -743,6 +744,14 @@ foreach ($completeCatalog as $entry) {
             showTxnConfirm(data);
         });
 
+        window.addEventListener('DOMContentLoaded', () => {
+            const issued = Number(sessionStorage.getItem('studbolt.issuedProduct'));
+            sessionStorage.removeItem('studbolt.issuedProduct');
+            if (!issued || !products.some((p) => p.id === issued)) return;
+            choose(issued);
+            $('txnMsg').textContent = 'ทำรายการเบิกแล้ว · ปริ้นใบเซอร์ของสินค้านี้ได้ด้านบน';
+        });
+
         $('txnConfirmBack').addEventListener('click', () => $('txnConfirmDialog').close());
         $('txnConfirmOk').addEventListener('click', async () => {
             if (savingTxn || !pendingTxn) return;
@@ -767,6 +776,8 @@ foreach ($completeCatalog as $entry) {
                 });
 
                 const json = await parseApiResponse(response, 'ทำรายการไม่สำเร็จ');
+                // The page reloads after saving: bring the item back so its certificates can still be printed
+                if (data.type === 'OUT') sessionStorage.setItem('studbolt.issuedProduct', data.product_id);
 
                 if (json.status === 'PENDING') {
                     $('txnMsg').textContent = `ส่งคำขอสำเร็จ เลขที่คำขอ #${json.request_id} · รอผู้จัดการอนุมัติก่อนเปลี่ยนยอดสต๊อก`;
