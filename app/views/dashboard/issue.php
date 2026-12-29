@@ -84,6 +84,13 @@
                                     </div>
                                 </div>
 
+                                <?php if ($canViewStock): ?>
+                                <div class="sm:col-span-2" id="poNoField" hidden>
+                                    <label class="field-label" for="poNo">เลข PO</label>
+                                    <input class="input w-full" id="poNo" name="po_no" maxlength="60" placeholder="เช่น KT2608055" autocomplete="off">
+                                    <small class="mt-1 block text-xs text-base-content/55">ถ้ารับหลาย PO ให้บันทึกทีละ PO เพื่อแยกประวัติ</small>
+                                </div>
+                                <?php endif; ?>
                                 <div>
                                     <label class="field-label" for="jobRef">เลขที่ใบงาน / โครงการ <span class="text-error" id="jobRefRequiredMark">*</span></label>
                                     <input class="input w-full" id="jobRef" name="job_ref" maxlength="120" placeholder="เช่น WO-2026-001" autocomplete="off">

@@ -324,6 +324,8 @@
             if (mark) mark.hidden = !needJob;
             if (hint) hint.textContent = needJob ? 'จำเป็นเมื่อเบิกออก' : 'ไม่บังคับ';
         }
+        var poField = document.getElementById('poNoField');
+        if (poField) poField.hidden = value !== 'IN';
         var submit = document.getElementById('txnSubmitBtn');
         if (submit && typeButtons.length > 1) submit.textContent = submitLabels[value] || submit.textContent;
     }

@@ -30,6 +30,7 @@
                                         <?php endif; ?>
                                         <li><a href="?export=products"><?= $icon('download') ?> ส่งออกสินค้าสต๊อก (CSV)</a></li>
                                         <li><button id="importProductsBtn" type="button"><?= $icon('upload') ?> นำเข้า / ซิงก์รายการ Excel</button></li>
+                                        <li><button id="importPoBtn" type="button"><?= $icon('upload') ?> นำเข้าจำนวนตาม PO (Excel)</button></li>
                                         <li class="menu-title">ล้างข้อมูล</li>
                                         <li><button class="text-error" id="clearStockBtn" type="button"><?= $icon('alert') ?> ล้างยอดสต๊อกระบบ</button></li>
                                     </ul>

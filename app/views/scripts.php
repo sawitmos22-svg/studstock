@@ -493,7 +493,7 @@ foreach ($completeCatalog as $entry) {
             if (!rows.length) {
                 const row = document.createElement('tr');
                 const cell = transactionCell('ยังไม่มีประวัติรายการ');
-                cell.colSpan = manager ? 8 : 7;
+                cell.colSpan = manager ? 9 : 8;
                 cell.className = 'muted';
                 row.append(cell);
                 transactionRows.replaceChildren(row);
@@ -526,6 +526,10 @@ foreach ($completeCatalog as $entry) {
                 const skuText = document.createElement('span'); skuText.className = 'sku-no'; if (transaction.no) skuText.dataset.no = transaction.no; skuText.textContent = transaction.sku;
                 skuCell.append(skuText);
                 row.append(skuCell);
+
+                const poCell = transactionCell(transaction.po_no);
+                poCell.className = 'log-po whitespace-nowrap font-semibold';
+                row.append(poCell);
 
                 const quantity = transactionCell(Number(transaction.qty).toLocaleString('en-US'));
                 if (transaction.note) transactionSubcell(quantity, transaction.note);
@@ -715,6 +719,7 @@ foreach ($completeCatalog as $entry) {
             const rows = [
                 ['รายการ', kind.name],
                 [data.type === 'ADJUST' ? 'ยอดที่นับได้' : 'จำนวน', `${qty.toLocaleString('en-US')} ${unit}`],
+                ...(data.type === 'IN' ? [['เลข PO', data.po_no]] : []),
                 ['เลขที่ใบงาน / โครงการ', data.job_ref],
                 ['หมายเหตุ', data.note],
                 ['SKU', selected.sku],
@@ -757,6 +762,7 @@ foreach ($completeCatalog as $entry) {
             }
             data.job_ref = data.job_ref.trim();
             data.note = data.note.trim();
+            data.po_no = data.type === 'IN' ? (data.po_no || '').trim() : '';
             data.action = 'transaction';
             $('txnMsg').textContent = '';
             showTxnConfirm(data);

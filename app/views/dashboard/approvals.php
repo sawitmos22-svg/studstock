@@ -37,6 +37,9 @@
                                     <td><?= number_format($request['qty']) ?> ชิ้น</td>
                                     <td><?= number_format($request['current_qty']) ?> ชิ้น</td>
                                     <td class="request-detail">
+                                        <?php if ($request['po_no'] !== ''): ?>
+                                            <small class="subcell">PO: <b><?= h($request['po_no']) ?></b></small>
+                                        <?php endif; ?>
                                         <?php if ($request['job_ref'] !== ''): ?>
                                             <small class="subcell">ใบงาน: <b><?= h($request['job_ref']) ?></b></small>
                                         <?php endif; ?>

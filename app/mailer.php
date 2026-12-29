@@ -241,9 +241,11 @@ function build_stock_request_email(array $user, array $product, array $request, 
     $details = [
         'ผู้ขอ' => $requester . ' (' . $username . ') · ' . $role,
         'เลขที่ใบงาน' => $request['job_ref'] !== '' ? $request['job_ref'] : '-',
+        'PO' => ($request['po_no'] ?? '') !== '' ? $request['po_no'] : null,
         'หมายเหตุ' => $request['note'] !== '' ? $request['note'] : '-',
         'เวลาที่ขอ' => date('d/m/Y H:i') . ' น.',
     ];
+    $details = array_filter($details, static fn ($value): bool => $value !== null);
 
     $font = static fn (int $px, string $textColor, bool $bold = false): string =>
         "font-family:Prompt,Tahoma,'Leelawadee UI',Arial,sans-serif;mso-ascii-font-family:Tahoma;mso-hansi-font-family:Tahoma;mso-bidi-font-family:Tahoma;"

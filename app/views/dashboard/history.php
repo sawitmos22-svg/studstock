@@ -28,8 +28,9 @@
                                 <th>วันเวลา</th>
                                 <th>ประเภท</th>
                                 <th>SKU</th>
+                                <th>PO</th>
                                 <th class="text-right">จำนวน</th>
-                                <th class="text-right">คงเหลือหลังทำรายการ</th>
+                                <th class="w-28 whitespace-normal text-right">คงเหลือหลังทำรายการ</th>
                                 <th>ผู้ทำรายการ</th>
                                 <th>ใบงาน</th>
                             </tr>
@@ -47,6 +48,7 @@
                                         </span>
                                     </td>
                                     <td class="font-semibold"><span class="sku-no"<?= sku_no_attr((string) $r['sku']) ?>><?= h($r['sku']) ?></span></td>
+                                    <td class="log-po whitespace-nowrap font-semibold"><?= h($r['po_no']) ?></td>
                                     <td class="tabular-nums lg:text-right">
                                         <?= number_format($r['qty']) ?>
                                         <?php if ($r['note'] !== ''): ?>
@@ -61,7 +63,7 @@
 
                             <?php if (!$recent): ?>
                                 <tr>
-                                    <td colspan="<?= $manager ? '8' : '7' ?>" class="muted">ยังไม่มีประวัติรายการ</td>
+                                    <td colspan="<?= $manager ? '9' : '8' ?>" class="muted">ยังไม่มีประวัติรายการ</td>
                                 </tr>
                             <?php endif; ?>
                         </tbody>

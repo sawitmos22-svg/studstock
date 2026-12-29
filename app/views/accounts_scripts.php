@@ -65,6 +65,14 @@
 
                 const details = requestCell('');
                 details.classList.add('request-detail');
+                if (request.po_no) {
+                    const po = document.createElement('small');
+                    po.className = 'subcell';
+                    const poValue = document.createElement('b');
+                    poValue.textContent = request.po_no;
+                    po.append('PO: ', poValue);
+                    details.append(po);
+                }
                 if (request.job_ref) {
                     const jobRef = document.createElement('small');
                     jobRef.className = 'subcell';

@@ -4,6 +4,7 @@ require dirname(__DIR__) . '/config.php';
 require dirname(__DIR__) . '/security.php';
 require dirname(__DIR__) . '/security_headers.php';
 require dirname(__DIR__) . '/awarded.php';
+require dirname(__DIR__) . '/po_stock.php';
 require dirname(__DIR__) . '/qr_settings.php';
 require dirname(__DIR__) . '/certificates.php';
 require dirname(__DIR__) . '/mailer.php';
@@ -21,7 +22,7 @@ const MAX_IMPORT_PRODUCTS = 10000;
 
 $u = $_SESSION['user'];
 $isImportRequest = $_SERVER['REQUEST_METHOD'] === 'POST'
-    && in_array($_POST['action'] ?? '', ['import_products', 'save_certificate'], true);
+    && in_array($_POST['action'] ?? '', ['import_products', 'import_po_quantities', 'save_certificate'], true);
 $data = $isImportRequest
     ? $_POST
     : (json_decode(file_get_contents('php://input'), true) ?? []);
@@ -555,6 +556,8 @@ if (!csrf_token_valid($data['csrf_token'] ?? null)) {
 }
 
 try {
+    ensurePoColumns(db());
+
     if (($data['action'] ?? '') === 'delete_all_products') {
         if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
             respond(['error' => 'คำสั่งนี้ต้องใช้ POST'], 405);
@@ -849,6 +852,52 @@ try {
         respond(['ok' => true, 'imported' => count($products), 'archived' => $archived]);
     }
 
+    if (($data['action'] ?? '') === 'import_po_quantities') {
+        if ($u['role'] !== 'manager') {
+            respond(['error' => 'เฉพาะผู้จัดการเท่านั้น'], 403);
+        }
+        $upload = $_FILES['file'] ?? null;
+        if (!is_array($upload) || $upload['error'] !== UPLOAD_ERR_OK || $upload['size'] > 5 * 1024 * 1024) {
+            respond(['error' => 'กรุณาเลือกไฟล์ Excel หรือ CSV ขนาดไม่เกิน 5 MB'], 422);
+        }
+        $extension = strtolower(pathinfo($upload['name'], PATHINFO_EXTENSION));
+        if (!in_array($extension, ['csv', 'xlsx'], true)) {
+            respond(['error' => 'รองรับเฉพาะไฟล์ .csv และ .xlsx'], 422);
+        }
+        $parsed = poQuantitiesFromRows($extension === 'csv' ? csvRows($upload['tmp_name']) : xlsxRows($upload['tmp_name']));
+        if ($parsed['errors']) {
+            respond(['error' => 'ข้อมูลในไฟล์ไม่ถูกต้อง ไม่มีรายการใดถูกนำเข้า', 'errors' => array_slice($parsed['errors'], 0, 20)], 422);
+        }
+
+        $pdo = db();
+        if (($data['confirm'] ?? '') !== '1') {
+            $plan = planPoImport($pdo, $parsed);
+            respond(['ok' => true, 'pos' => $parsed['pos'], 'notes' => $parsed['notes'], 'plan' => $plan, 'fingerprint' => sha1(json_encode($plan))]);
+        }
+
+        $pdo->beginTransaction();
+        $plan = planPoImport($pdo, $parsed, true);
+        // Stock moved, or somebody else imported, after the preview: show the new figures first
+        if (!hash_equals(sha1(json_encode($plan)), (string) ($data['fingerprint'] ?? ''))) {
+            $pdo->rollBack();
+            respond(['error' => 'ยอดในระบบเปลี่ยนไปหลังจากตรวจสอบไฟล์ กรุณากดตรวจสอบไฟล์อีกครั้ง'], 409);
+        }
+        $saved = applyPoImport($pdo, $plan, $u, ($data['restart'] ?? '') === '1');
+        $log = $pdo->prepare(
+            "INSERT INTO activity_logs (user_id, username, full_name, event_type, details)
+             VALUES (?, ?, ?, 'IMPORT', ?)"
+        );
+        $log->execute([
+            $u['id'],
+            $u['username'],
+            $u['full_name'],
+            'นำเข้าจำนวนตาม PO ' . implode(', ', $parsed['pos']) . ' · ' . number_format($saved['items'])
+                . ' SKU รวม ' . number_format($saved['units']) . ' ชิ้น',
+        ]);
+        $pdo->commit();
+        respond(['ok' => true] + $saved);
+    }
+
     if (($data['action'] ?? '') === 'inventory_snapshot') {
         if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
             respond(['error' => 'คำสั่งนี้ต้องใช้ POST'], 405);
@@ -867,7 +916,7 @@ try {
         if ($u['role'] === 'manager') {
             $requests = $pdo->query(
                 "SELECT r.id, r.requester_username, r.requester_full_name, r.request_type, r.qty,
-                        r.job_ref, r.note, r.created_at, p.sku, p.description, p.size_mm,
+                        r.job_ref, r.po_no, r.note, r.created_at, p.sku, p.description, p.size_mm,
                         p.length_mm, p.grade, p.qty AS current_qty
                  FROM stock_requests r
                  JOIN products p ON p.id = r.product_id
@@ -896,7 +945,7 @@ try {
         }
         $requests = db()->query(
             "SELECT r.id, r.requester_username, r.requester_full_name, r.request_type, r.qty,
-                    r.job_ref, r.note, r.created_at, p.sku, p.description, p.size_mm, p.length_mm,
+                    r.job_ref, r.po_no, r.note, r.created_at, p.sku, p.description, p.size_mm, p.length_mm,
                     p.grade, p.qty AS current_qty
              FROM stock_requests r
              JOIN products p ON p.id = r.product_id
@@ -927,7 +976,7 @@ try {
         $offset = ($page - 1) * 10;
         $statement = $pdo->query(
             'SELECT t.id, t.created_at, t.txn_type, p.sku, t.qty, t.balance_after,
-                    t.user_full_name AS full_name, t.user_username AS username, t.job_ref, t.note
+                    t.user_full_name AS full_name, t.user_username AS username, t.job_ref, t.po_no, t.note
              FROM transactions t
              JOIN products p ON p.id = t.product_id
              ORDER BY t.id DESC
@@ -964,7 +1013,7 @@ try {
         $pdo->beginTransaction();
         $findRequest = $pdo->prepare(
             "SELECT id, product_id, requester_user_id, requester_username, requester_full_name,
-                    request_type, qty, job_ref, note
+                    request_type, qty, job_ref, po_no, note
              FROM stock_requests
              WHERE id = ? AND status = 'PENDING'
              FOR UPDATE"
@@ -1019,8 +1068,8 @@ try {
         $updateProduct = $pdo->prepare('UPDATE products SET qty = ? WHERE id = ?');
         $updateProduct->execute([$balance, $request['product_id']]);
         $insertTransaction = $pdo->prepare(
-            'INSERT INTO transactions (product_id, user_id, user_username, user_full_name, txn_type, qty, balance_after, job_ref, note)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
+            'INSERT INTO transactions (product_id, user_id, user_username, user_full_name, txn_type, qty, balance_after, job_ref, po_no, note)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
         );
         $insertTransaction->execute([
             $request['product_id'],
@@ -1031,6 +1080,7 @@ try {
             $requestQty,
             $balance,
             $request['job_ref'],
+            $request['po_no'],
             $request['note'],
         ]);
         $review = $pdo->prepare(
@@ -1076,12 +1126,14 @@ try {
         if ($type === 'IN' && !in_array($u['role'], ['manager', 'stock_staff'], true)) {
             respond(['error' => 'สิทธิ์นี้ทำได้เฉพาะรายการเบิกออก'], 403);
         }
-        foreach (['job_ref' => 120, 'note' => 255] as $field => $maxLength) {
+        foreach (['job_ref' => 120, 'po_no' => 60, 'note' => 255] as $field => $maxLength) {
             $value = $data[$field] ?? '';
             if (!is_string($value) || mb_strlen(trim($value)) > $maxLength) {
-                respond(['error' => 'เลขที่ใบงานหรือหมายเหตุยาวเกินไป'], 422);
+                respond(['error' => 'เลขที่ใบงาน เลข PO หรือหมายเหตุยาวเกินไป'], 422);
             }
         }
+        // A PO number belongs to goods coming in
+        $poNo = $type === 'IN' ? normalizePoNo($data['po_no'] ?? '') : '';
 
         $pdo = db();
         try {
@@ -1101,8 +1153,8 @@ try {
             if ($u['role'] !== 'manager') {
                 $insertRequest = $pdo->prepare(
                     "INSERT INTO stock_requests
-                        (product_id, requester_user_id, requester_username, requester_full_name, request_type, qty, job_ref, note)
-                     VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
+                        (product_id, requester_user_id, requester_username, requester_full_name, request_type, qty, job_ref, po_no, note)
+                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
                 );
                 $insertRequest->execute([
                     $pid,
@@ -1112,6 +1164,7 @@ try {
                     $type,
                     $qty,
                     trim($data['job_ref'] ?? ''),
+                    $poNo,
                     trim($data['note'] ?? ''),
                 ]);
                 $requestId = (int) $pdo->lastInsertId();
@@ -1134,6 +1187,7 @@ try {
                         'type' => $type,
                         'qty' => $qty,
                         'job_ref' => trim($data['job_ref'] ?? ''),
+                        'po_no' => $poNo,
                         'note' => trim($data['note'] ?? ''),
                     ]);
                 } catch (Throwable $mailException) {
@@ -1157,8 +1211,8 @@ try {
             $update = $pdo->prepare('UPDATE products SET qty = ? WHERE id = ?');
             $update->execute([$balance, $pid]);
             $insert = $pdo->prepare(
-                'INSERT INTO transactions (product_id, user_id, user_username, user_full_name, txn_type, qty, balance_after, job_ref, note)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
+                'INSERT INTO transactions (product_id, user_id, user_username, user_full_name, txn_type, qty, balance_after, job_ref, po_no, note)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
             );
             $insert->execute([
                 $pid,
@@ -1169,6 +1223,7 @@ try {
                 $qty,
                 $balance,
                 trim($data['job_ref'] ?? ''),
+                $poNo,
                 trim($data['note'] ?? ''),
             ]);
             $id = (int) $pdo->lastInsertId();

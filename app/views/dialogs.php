@@ -228,6 +228,30 @@
             <form method="dialog" class="modal-backdrop"><button aria-label="ปิด">ปิด</button></form>
         </dialog>
 
+        <script src="<?= h(APP_PUBLIC_BASE) ?>assets/po-import.js?v=<?= (int) filemtime(__DIR__ . '/../../public/assets/po-import.js') ?>" defer></script>
+        <dialog id="importPoDialog" class="modal modal-bottom sm:modal-middle" aria-labelledby="importPoTitle">
+            <form id="importPoForm" class="modal-box grid max-h-[92dvh] w-full max-w-xl gap-3 overflow-y-auto">
+                <div class="panel-head">
+                    <div>
+                        <h2 id="importPoTitle">นำเข้าจำนวนตาม PO</h2>
+                        <p>แต่ละ PO จะเป็นประวัติรับเข้าคนละบรรทัด รายละเอียดสินค้าเดิมไม่เปลี่ยน</p>
+                    </div>
+                    <button class="btn btn-ghost btn-sm" id="closeImportPoDialog" type="button" aria-label="ปิดหน้าต่าง"><i class="fa-solid fa-xmark text-lg" aria-hidden="true"></i></button>
+                </div>
+                <input type="hidden" name="csrf_token" value="<?= h($csrfToken) ?>">
+                <label class="field-label mb-0" for="importPoFile">ไฟล์ Master ที่หัวคอลัมน์จำนวนมีเลข PO (.xlsx หรือ .csv)</label>
+                <input class="file-input w-full" id="importPoFile" name="file" type="file" accept=".csv,.xlsx" required>
+                <div id="importPoPreview" class="grid gap-2 text-sm empty:hidden" aria-live="polite"></div>
+                <label class="flex cursor-pointer items-start gap-2 text-sm" id="importPoRestartRow" hidden>
+                    <input class="checkbox checkbox-sm checkbox-primary" id="importPoRestart" type="checkbox">
+                    <span id="importPoRestartText"></span>
+                </label>
+                <button class="btn btn-primary btn-block" id="importPoSubmit" type="submit">ตรวจสอบไฟล์</button>
+                <div id="importPoMsg" class="text-sm empty:hidden" role="status"></div>
+            </form>
+            <form method="dialog" class="modal-backdrop"><button aria-label="ปิด">ปิด</button></form>
+        </dialog>
+
         <dialog id="productDialog" class="modal modal-bottom sm:modal-middle">
             <form id="productForm" class="modal-box max-h-[92dvh] w-full max-w-3xl" method="dialog">
                 <div class="panel-head">

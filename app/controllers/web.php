@@ -4,6 +4,7 @@ require dirname(__DIR__) . '/config.php';
 require dirname(__DIR__) . '/security.php';
 require dirname(__DIR__) . '/security_headers.php';
 require dirname(__DIR__) . '/awarded.php';
+require dirname(__DIR__) . '/po_stock.php';
 require dirname(__DIR__) . '/qr_settings.php';
 require dirname(__DIR__) . '/certificates.php';
 define('APP_BOOTSTRAPPED', true);
@@ -142,6 +143,7 @@ if (!in_array($page, ['dashboard', 'accounts', 'product_edit', 'qr_settings', 'c
     exit('ไม่พบหน้าที่ต้องการ');
 }
 $csrfToken = $_SESSION['csrf_token'];
+ensurePoColumns(db());
 $qrLabelSettings = $manager && in_array($page, ['dashboard', 'qr_settings'], true)
     ? loadQrLabelSettings(db())
     : defaultQrLabelSettings();
@@ -310,19 +312,19 @@ if (isset($_GET['export']) && $_GET['export'] === 'selected' && $manager) {
             );
         } else {
             $rows = db()->query(
-                'SELECT t.id, t.created_at, t.txn_type, p.sku, p.size_mm, p.length_mm, p.grade, t.qty, t.balance_after, t.user_full_name AS full_name, t.user_username AS username, t.job_ref, t.note
+                'SELECT t.id, t.created_at, t.txn_type, p.sku, p.size_mm, p.length_mm, p.grade, t.qty, t.balance_after, t.user_full_name AS full_name, t.user_username AS username, t.job_ref, t.po_no, t.note
                  FROM transactions t
                  JOIN products p ON p.id = t.product_id
                  ORDER BY t.id'
             )->fetchAll();
             $csvFiles['transactions.csv'] = $makeCsv(
-                ['เลขที่', 'วันเวลา', 'ประเภท', 'SKU', 'ขนาด', 'ความยาว mm', 'เกรด', 'จำนวน', 'คงเหลือหลังทำรายการ', 'ผู้ทำรายการ', 'ชื่อผู้ใช้', 'เลขที่งาน', 'หมายเหตุ'],
+                ['เลขที่', 'วันเวลา', 'ประเภท', 'SKU', 'ขนาด', 'ความยาว mm', 'เกรด', 'จำนวน', 'คงเหลือหลังทำรายการ', 'ผู้ทำรายการ', 'ชื่อผู้ใช้', 'เลขที่งาน', 'PO', 'หมายเหตุ'],
                 $rows,
                 static fn(array $row): array => [
                     $row['id'], $row['created_at'], $row['txn_type'], $csvSafeText($row['sku']),
                     $csvSafeText($row['size_mm']), $row['length_mm'], $csvSafeText($row['grade']),
                     $row['qty'], $row['balance_after'], $csvSafeText($row['full_name']),
-                    $csvSafeText($row['username']), $csvSafeText($row['job_ref']), $csvSafeText($row['note']),
+                    $csvSafeText($row['username']), $csvSafeText($row['job_ref']), $csvSafeText($row['po_no']), $csvSafeText($row['note']),
                 ]
             );
         }
@@ -460,7 +462,7 @@ if (isset($_GET['export']) && $_GET['export'] === 'products' && $manager) {
 
 if (isset($_GET['export']) && in_array($_GET['export'], ['1', 'transactions'], true) && $manager) {
     $rows = db()->query(
-        'SELECT t.id, t.created_at, t.txn_type, p.sku, p.size_mm, p.length_mm, p.grade, t.qty, t.balance_after, t.user_full_name AS full_name, t.user_username AS username, t.job_ref, t.note
+        'SELECT t.id, t.created_at, t.txn_type, p.sku, p.size_mm, p.length_mm, p.grade, t.qty, t.balance_after, t.user_full_name AS full_name, t.user_username AS username, t.job_ref, t.po_no, t.note
          FROM transactions t
          JOIN products p ON p.id = t.product_id
          ORDER BY t.id DESC'
@@ -471,7 +473,7 @@ if (isset($_GET['export']) && in_array($_GET['export'], ['1', 'transactions'], t
 
     $out = fopen('php://output', 'w');
     fwrite($out, "\xEF\xBB\xBF");
-    fputcsv($out, ['เลขที่', 'วันเวลา', 'ประเภท', 'SKU', 'ขนาด', 'ความยาว mm', 'เกรด', 'จำนวน', 'คงเหลือหลังทำรายการ', 'ผู้ทำรายการ', 'ชื่อผู้ใช้', 'เลขที่งาน', 'หมายเหตุ']);
+    fputcsv($out, ['เลขที่', 'วันเวลา', 'ประเภท', 'SKU', 'ขนาด', 'ความยาว mm', 'เกรด', 'จำนวน', 'คงเหลือหลังทำรายการ', 'ผู้ทำรายการ', 'ชื่อผู้ใช้', 'เลขที่งาน', 'PO', 'หมายเหตุ']);
 
     foreach ($rows as $r) {
         fputcsv($out, [
@@ -487,6 +489,7 @@ if (isset($_GET['export']) && in_array($_GET['export'], ['1', 'transactions'], t
             $csvSafeText($r['full_name']),
             $csvSafeText($r['username']),
             $csvSafeText($r['job_ref']),
+            $csvSafeText($r['po_no']),
             $csvSafeText($r['note']),
         ]);
     }
@@ -498,7 +501,7 @@ if (isset($_GET['export']) && in_array($_GET['export'], ['1', 'transactions'], t
 if ($page === 'accounts') {
     $stockRequests = db()->query(
         "SELECT r.id, r.requester_username, r.requester_full_name, r.request_type, r.qty,
-                r.job_ref, r.note, r.created_at, p.sku, p.description, p.size_mm, p.length_mm,
+                r.job_ref, r.po_no, r.note, r.created_at, p.sku, p.description, p.size_mm, p.length_mm,
                 p.grade, p.qty AS current_qty
          FROM stock_requests r
          JOIN products p ON p.id = r.product_id
