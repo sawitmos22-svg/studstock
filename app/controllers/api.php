@@ -1486,6 +1486,9 @@ try {
     }
 
     if (($data['action'] ?? '') === 'product_certificates') {
+        if (!in_array($u['role'], ['manager', 'stock_staff'], true)) {
+            respond(['error' => 'ใบเซอร์ดูได้เฉพาะพนักงานคลังและผู้จัดการ'], 403);
+        }
         $productId = filter_var($data['product_id'] ?? null, FILTER_VALIDATE_INT);
         $findProduct = db()->prepare(
             'SELECT size_mm, diameter_mm, length_mm, grade, description, short_description, coating FROM products WHERE id = ? LIMIT 1'

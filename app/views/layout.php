@@ -65,7 +65,7 @@ $icon = static function (string $name, string $class = 'size-5'): string {
         <script src="<?= h(APP_PUBLIC_BASE) ?>assets/vendor/qrcodejs/qrcode.min.js" integrity="sha384-3zSEDfvllQohrq0PHL1fOXJuC/jSOO34H46t6UQfobFOmxE5BpjjaIJY5F2/bMnU" defer></script>
     <?php endif; ?>
     <script src="<?= h(APP_PUBLIC_BASE) ?>assets/app.js?v=<?= (int) filemtime(__DIR__ . '/../../public/assets/app.js') ?>" defer></script>
-    <?php if ($page === 'dashboard'): ?>
+    <?php if ($page === 'dashboard' && $canViewStock): ?>
         <script src="<?= h(APP_PUBLIC_BASE) ?>assets/cert-issue.js?v=<?= (int) filemtime(__DIR__ . '/../../public/assets/cert-issue.js') ?>" defer></script>
     <?php endif; ?>
 </head>

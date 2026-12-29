@@ -49,10 +49,12 @@
                                 <span class="empty-state">ยังไม่ได้เลือกสินค้า · สแกน QR หรือแตะสินค้าจากผลค้นหา</span>
                             </div>
 
+                            <?php if ($canViewStock): ?>
                             <div class="mt-3" id="certPanel" data-csrf="<?= h($csrfToken) ?>" hidden>
                                 <b class="mb-2 block">ใบเซอร์ stud และ nut</b>
                                 <div class="grid gap-2" id="certList" aria-live="polite"></div>
                             </div>
+                            <?php endif; ?>
 
                             <div class="mt-4 grid gap-4 sm:grid-cols-2">
                                 <div class="txn-type-field sm:col-span-2 <?= $canViewStock ? '' : 'hidden' ?>">

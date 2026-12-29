@@ -749,7 +749,7 @@ foreach ($completeCatalog as $entry) {
             sessionStorage.removeItem('studbolt.issuedProduct');
             if (!issued || !products.some((p) => p.id === issued)) return;
             choose(issued);
-            $('txnMsg').textContent = 'ทำรายการเบิกแล้ว · ปริ้นใบเซอร์ของสินค้านี้ได้ด้านบน';
+            $('txnMsg').textContent = 'ทำรายการเบิกแล้ว<?= $canViewStock ? ' · ปริ้นใบเซอร์ของสินค้านี้ได้ด้านบน' : '' ?>';
         });
 
         $('txnConfirmBack').addEventListener('click', () => $('txnConfirmDialog').close());

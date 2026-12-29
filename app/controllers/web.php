@@ -86,7 +86,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['login'])) {
         $log->execute([$user['id'], $user['username'], $user['full_name'], 'เข้าสู่ระบบสำเร็จ']);
         $certAfterLogin = (int) ($_SESSION['cert_after_login'] ?? 0);
         unset($_SESSION['cert_after_login']);
-        header('Location: index.php' . ($certAfterLogin > 0 ? '?cert=' . $certAfterLogin : ''));
+        header('Location: index.php' . ($certAfterLogin > 0 && in_array($user['role'], ['manager', 'stock_staff'], true) ? '?cert=' . $certAfterLogin : ''));
         exit;
     }
 
@@ -113,6 +113,10 @@ $canViewStock = $manager || $stockStaff;
 $page = $_GET['page'] ?? 'dashboard';
 
 if (isset($_GET['cert'])) {
+    if (!$canViewStock) {
+        http_response_code(403);
+        exit('ใบเซอร์ดูได้เฉพาะพนักงานคลังและผู้จัดการ');
+    }
     streamCertificate(db(), $_GET['cert']);
 }
 
