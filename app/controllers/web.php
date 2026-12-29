@@ -312,17 +312,17 @@ if (isset($_GET['export']) && $_GET['export'] === 'selected' && $manager) {
             );
         } else {
             $rows = db()->query(
-                'SELECT t.id, t.created_at, t.txn_type, p.sku, p.size_mm, p.length_mm, p.grade, t.qty, t.balance_after, t.user_full_name AS full_name, t.user_username AS username, t.job_ref, t.po_no, t.note
+                'SELECT t.id, t.created_at, t.txn_type, p.sku, p.size_mm, p.grade, t.qty, t.balance_after, t.user_full_name AS full_name, t.user_username AS username, t.job_ref, t.po_no, t.note
                  FROM transactions t
                  JOIN products p ON p.id = t.product_id
                  ORDER BY t.id'
             )->fetchAll();
             $csvFiles['transactions.csv'] = $makeCsv(
-                ['เลขที่', 'วันเวลา', 'ประเภท', 'SKU', 'ขนาด', 'ความยาว mm', 'เกรด', 'จำนวน', 'คงเหลือหลังทำรายการ', 'ผู้ทำรายการ', 'ชื่อผู้ใช้', 'เลขที่งาน', 'PO', 'หมายเหตุ'],
+                ['เลขที่', 'วันเวลา', 'ประเภท', 'SKU', 'ขนาด', 'เกรด', 'จำนวน', 'คงเหลือหลังทำรายการ', 'ผู้ทำรายการ', 'ชื่อผู้ใช้', 'เลขที่งาน', 'PO', 'หมายเหตุ'],
                 $rows,
                 static fn(array $row): array => [
                     $row['id'], $row['created_at'], $row['txn_type'], $csvSafeText($row['sku']),
-                    $csvSafeText($row['size_mm']), $row['length_mm'], $csvSafeText($row['grade']),
+                    $csvSafeText($row['size_mm']), $csvSafeText($row['grade']),
                     $row['qty'], $row['balance_after'], $csvSafeText($row['full_name']),
                     $csvSafeText($row['username']), $csvSafeText($row['job_ref']), $csvSafeText($row['po_no']), $csvSafeText($row['note']),
                 ]
@@ -462,7 +462,7 @@ if (isset($_GET['export']) && $_GET['export'] === 'products' && $manager) {
 
 if (isset($_GET['export']) && in_array($_GET['export'], ['1', 'transactions'], true) && $manager) {
     $rows = db()->query(
-        'SELECT t.id, t.created_at, t.txn_type, p.sku, p.size_mm, p.length_mm, p.grade, t.qty, t.balance_after, t.user_full_name AS full_name, t.user_username AS username, t.job_ref, t.po_no, t.note
+        'SELECT t.id, t.created_at, t.txn_type, p.sku, p.size_mm, p.grade, t.qty, t.balance_after, t.user_full_name AS full_name, t.user_username AS username, t.job_ref, t.po_no, t.note
          FROM transactions t
          JOIN products p ON p.id = t.product_id
          ORDER BY t.id DESC'
@@ -473,7 +473,7 @@ if (isset($_GET['export']) && in_array($_GET['export'], ['1', 'transactions'], t
 
     $out = fopen('php://output', 'w');
     fwrite($out, "\xEF\xBB\xBF");
-    fputcsv($out, ['เลขที่', 'วันเวลา', 'ประเภท', 'SKU', 'ขนาด', 'ความยาว mm', 'เกรด', 'จำนวน', 'คงเหลือหลังทำรายการ', 'ผู้ทำรายการ', 'ชื่อผู้ใช้', 'เลขที่งาน', 'PO', 'หมายเหตุ']);
+    fputcsv($out, ['เลขที่', 'วันเวลา', 'ประเภท', 'SKU', 'ขนาด', 'เกรด', 'จำนวน', 'คงเหลือหลังทำรายการ', 'ผู้ทำรายการ', 'ชื่อผู้ใช้', 'เลขที่งาน', 'PO', 'หมายเหตุ']);
 
     foreach ($rows as $r) {
         fputcsv($out, [
@@ -482,7 +482,6 @@ if (isset($_GET['export']) && in_array($_GET['export'], ['1', 'transactions'], t
             $csvSafeText($r['txn_type']),
             $csvSafeText($r['sku']),
             $csvSafeText($r['size_mm']),
-            $r['length_mm'],
             $csvSafeText($r['grade']),
             $r['qty'],
             $r['balance_after'],
