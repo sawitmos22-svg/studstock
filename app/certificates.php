@@ -117,7 +117,7 @@ function certificatesForProduct(PDO $pdo, array $product): array
     }
     $statement = $pdo->prepare(
         'SELECT c.id, c.po_no, c.stud_cert_no, c.nut_cert_no, c.stud_heat, c.nut_heat, c.stud_grade,
-                c.nut_grade, c.coating, c.size_text, i.item_no, i.length_text
+                c.nut_grade, c.coating, c.size_text, c.file_name, i.item_no, i.length_text
          FROM certificates c
          JOIN certificate_items i ON i.certificate_id = c.id
          WHERE c.active = 1 AND c.stud_grade = ?

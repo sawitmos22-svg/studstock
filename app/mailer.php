@@ -13,6 +13,9 @@ use PHPMailer\PHPMailer\PHPMailer;
 // Copied on every notification unless mail_config.php sets its own 'cc' ([] = nobody).
 const DEFAULT_NOTIFICATION_CC = ['technical@kawnatech.co.th', 'kewalee.t@kawnatech.co.th'];
 
+// Attached certificates in one email; mail servers commonly refuse messages above 20-25 MB once encoded.
+const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
+
 function mail_settings(): ?array
 {
     static $settings = false;
@@ -43,7 +46,7 @@ function mail_settings(): ?array
 }
 
 /** Queue one email to the managers; it is sent when the request finishes. */
-function queue_manager_notification(string $subject, string $html, string $text): void
+function queue_manager_notification(string $subject, string $html, string $text, array $attachments = []): void
 {
     if (mail_settings() === null) {
         return;
@@ -67,14 +70,15 @@ function queue_manager_notification(string $subject, string $html, string $text)
             }
             ignore_user_abort(true);
             foreach ($queue as $mail) {
-                send_manager_mail($mail[0], $mail[1], $mail[2]);
+                send_manager_mail($mail[0], $mail[1], $mail[2], $mail[3]);
             }
         });
     }
-    $queue->append([$subject, $html, $text]);
+    $queue->append([$subject, $html, $text, $attachments]);
 }
 
-function send_manager_mail(string $subject, string $html, string $text): bool
+/** @param array<string, string> $attachments file name shown in the mail => path on disk */
+function send_manager_mail(string $subject, string $html, string $text, array $attachments = []): bool
 {
     $config = mail_settings();
     if ($config === null) {
@@ -113,6 +117,11 @@ function send_manager_mail(string $subject, string $html, string $text): bool
         $mail->isHTML(true);
         $mail->Body = $html;
         $mail->AltBody = $text;
+        foreach ($attachments as $name => $path) {
+            if (is_file($path)) {
+                $mail->addAttachment($path, $name, PHPMailer::ENCODING_BASE64, 'application/pdf');
+            }
+        }
         $mail->send();
         return true;
     } catch (Throwable $exception) {
@@ -129,13 +138,55 @@ function notify_stock_request(array $user, array $product, array $request): void
     if ($config === null) {
         return;
     }
+    $certificates = $request['type'] === 'OUT' ? request_certificates((int) $product['id']) : null;
     [$subject, $html, $text] = build_stock_request_email(
         $user,
         $product,
         $request,
-        rtrim((string) ($config['site_url'] ?? ''), '/')
+        rtrim((string) ($config['site_url'] ?? ''), '/'),
+        $certificates
     );
-    queue_manager_notification($subject, $html, $text);
+    $attachments = [];
+    foreach ($certificates ?? [] as $certificate) {
+        if ($certificate['attached']) {
+            $attachments[$certificate['attachment_name']] = $certificate['path'];
+        }
+    }
+    queue_manager_notification($subject, $html, $text, $attachments);
+}
+
+/**
+ * Stud + nut certificates of the requested item, each marked with whether it fits in the mail.
+ * Null when they could not be looked up: the request email must go out either way.
+ */
+function request_certificates(int $productId): ?array
+{
+    if (!function_exists('certificatesForProduct')) {
+        return null;
+    }
+    try {
+        $statement = db()->prepare(
+            'SELECT size_mm, diameter_mm, length_mm, grade, description, short_description, coating FROM products WHERE id = ? LIMIT 1'
+        );
+        $statement->execute([$productId]);
+        $details = $statement->fetch();
+        $certificates = $details ? certificatesForProduct(db(), $details) : [];
+        $total = 0;
+        foreach ($certificates as &$certificate) {
+            $certificate['path'] = certificateDir() . '/' . basename((string) $certificate['file_name']);
+            $size = is_file($certificate['path']) ? (int) filesize($certificate['path']) : 0;
+            $certificate['attached'] = $size > 0 && $total + $size <= MAX_ATTACHMENT_BYTES;
+            $total += $certificate['attached'] ? $size : 0;
+            $certificate['attachment_name'] = 'Cert_'
+                . trim(preg_replace('/[^A-Za-z0-9.-]+/', '_', $certificate['po_no']) ?? '', '_')
+                . '_' . $certificate['stud_cert_no'] . '_stud+nut.pdf';
+        }
+        unset($certificate);
+        return $certificates;
+    } catch (Throwable $exception) {
+        error_log('Certificates for the request email could not be read: ' . $exception->getMessage());
+        return null;
+    }
 }
 
 /**
@@ -148,7 +199,7 @@ function notify_stock_request(array $user, array $product, array $request): void
  *
  * @return array{0: string, 1: string, 2: string}
  */
-function build_stock_request_email(array $user, array $product, array $request, string $siteUrl): array
+function build_stock_request_email(array $user, array $product, array $request, string $siteUrl, ?array $certificates = null): array
 {
     $e = static fn ($value): string => htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
     $types = [
@@ -225,6 +276,42 @@ function build_stock_request_email(array $user, array $product, array $request, 
         . '<span style="color:#ffffff;text-decoration:none">เปิดหน้าอนุมัติคำขอ</span></a>'
         . '</td></tr></table></td></tr>';
 
+    $certificateLines = [];
+    foreach ($certificates ?? [] as $certificate) {
+        $certificateLines[] = [
+            'title' => 'PO ' . $certificate['po_no'] . ' · Item ' . $certificate['item_no'],
+            'facts' => [
+                'Stud ' . $certificate['stud_grade'] . ' · ' . $certificate['stud_cert_no'] . ' · Heat ' . ($certificate['stud_heat'] ?: '-'),
+                'Nut ' . $certificate['nut_grade'] . ' · ' . $certificate['nut_cert_no'] . ' · Heat ' . ($certificate['nut_heat'] ?: '-'),
+            ],
+            'notes' => $certificate['notes'],
+            'file' => $certificate['attached']
+                ? 'ไฟล์แนบ: ' . $certificate['attachment_name']
+                : 'ไม่ได้แนบไฟล์ เปิดดูได้จากหน้าเบิกสินค้าบนเว็บ',
+        ];
+    }
+    $certificateIntro = $certificates === [] ? 'ยังไม่มีใบเซอร์ของสินค้านี้ในระบบ'
+        : (count($certificateLines) > 1 ? 'สินค้านี้มีใบเซอร์หลาย PO ใช้เฉพาะ PO ของของที่เบิกจริง' : '');
+    $certificateHtml = '';
+    if ($certificates !== null) {
+        $certificateHtml = '<tr><td style="padding:24px 28px 0">'
+            . '<p style="margin:0;' . $font(16, '#0f172a', true) . '">ใบเซอร์ stud และ nut</p>'
+            . ($certificateIntro !== '' ? '<p style="margin:2px 0 0;' . $font(13, '#5b6b80') . '">' . $e($certificateIntro) . '</p>' : '')
+            . $table;
+        foreach ($certificateLines as $line) {
+            $certificateHtml .= '<tr><td style="padding:10px 0;border-bottom:1px solid #e6ecf3">'
+                . '<p style="margin:0;' . $font(14, '#0f172a', true) . '">' . $e($line['title']) . '</p>';
+            foreach ($line['facts'] as $fact) {
+                $certificateHtml .= '<p style="margin:0;' . $font(13, '#0f172a') . '">' . $e($fact) . '</p>';
+            }
+            foreach ($line['notes'] as $note) {
+                $certificateHtml .= '<p style="margin:0;' . $font(13, '#c53b42') . '">' . $e($note) . '</p>';
+            }
+            $certificateHtml .= '<p style="margin:0;word-break:break-word;' . $font(13, '#5b6b80') . '">' . $e($line['file']) . '</p></td></tr>';
+        }
+        $certificateHtml .= '</table></td></tr>';
+    }
+
     $preheader = $requester . ' ขอ' . $typeLabel . ' ' . $qtyText . ' · ยอด ' . number_format($current) . ' เป็น ' . number_format($after);
 
     $html = '<!doctype html><html lang="th"><head><meta charset="utf-8">'
@@ -260,6 +347,7 @@ function build_stock_request_email(array $user, array $product, array $request, 
         . '</tr></table></td></tr>'
 
         . '<tr><td style="padding:12px 28px 0">' . $table . $detailRows . '</table></td></tr>'
+        . $certificateHtml
         . $button
         . '<tr><td align="center" style="padding:20px 28px 24px;' . $font(12, '#64748b') . '">อีเมลนี้ส่งอัตโนมัติจากระบบ StudBolt Stock</td></tr>'
         . '</table>'
@@ -276,6 +364,12 @@ function build_stock_request_email(array $user, array $product, array $request, 
     $text = "คำขอ{$typeLabel} รออนุมัติ\n\n";
     foreach ($textRows as $label => $value) {
         $text .= $label . ': ' . $value . "\n";
+    }
+    if ($certificates !== null) {
+        $text .= "\nใบเซอร์ stud และ nut\n" . ($certificateIntro !== '' ? $certificateIntro . "\n" : '');
+        foreach ($certificateLines as $line) {
+            $text .= '- ' . implode("\n  ", array_merge([$line['title']], $line['facts'], $line['notes'], [$line['file']])) . "\n";
+        }
     }
     if ($approveUrl !== '') {
         $text .= "\nเปิดหน้าอนุมัติ: " . $approveUrl . "\n";
