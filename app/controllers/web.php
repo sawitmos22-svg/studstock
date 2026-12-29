@@ -84,7 +84,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['login'])) {
              VALUES (?, ?, ?, 'LOGIN', ?)"
         );
         $log->execute([$user['id'], $user['username'], $user['full_name'], 'เข้าสู่ระบบสำเร็จ']);
-        header('Location: index.php');
+        $certAfterLogin = (int) ($_SESSION['cert_after_login'] ?? 0);
+        unset($_SESSION['cert_after_login']);
+        header('Location: index.php' . ($certAfterLogin > 0 ? '?cert=' . $certAfterLogin : ''));
         exit;
     }
 
@@ -94,6 +96,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['login'])) {
 }
 
 if (empty($_SESSION['user'])) {
+    // A certificate link from an email: open that certificate once the person has signed in
+    if (is_string($_GET['cert'] ?? null) && ctype_digit($_GET['cert'])) {
+        $_SESSION['cert_after_login'] = (int) $_GET['cert'];
+    }
     require dirname(__DIR__) . '/views/login.php';
     exit;
 }

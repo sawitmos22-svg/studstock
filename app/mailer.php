@@ -285,6 +285,7 @@ function build_stock_request_email(array $user, array $product, array $request, 
                 'Nut ' . $certificate['nut_grade'] . ' · ' . $certificate['nut_cert_no'] . ' · Heat ' . ($certificate['nut_heat'] ?: '-'),
             ],
             'notes' => $certificate['notes'],
+            'url' => $siteUrl !== '' ? $siteUrl . '/index.php?cert=' . (int) $certificate['id'] : '',
             'file' => $certificate['attached']
                 ? 'ไฟล์แนบ: ' . $certificate['attachment_name']
                 : 'ไม่ได้แนบไฟล์ เปิดดูได้จากหน้าเบิกสินค้าบนเว็บ',
@@ -307,7 +308,13 @@ function build_stock_request_email(array $user, array $product, array $request, 
             foreach ($line['notes'] as $note) {
                 $certificateHtml .= '<p style="margin:0;' . $font(13, '#c53b42') . '">' . $e($note) . '</p>';
             }
-            $certificateHtml .= '<p style="margin:0;word-break:break-word;' . $font(13, '#5b6b80') . '">' . $e($line['file']) . '</p></td></tr>';
+            $certificateHtml .= '<p style="margin:0;word-break:break-word;' . $font(13, '#5b6b80') . '">' . $e($line['file']) . '</p>'
+                . ($line['url'] === '' ? '' :
+                    '<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate;margin-top:8px"><tr>'
+                    . '<td align="center" bgcolor="#eef4fd" style="background-color:#eef4fd;border:1px solid #1769e0;border-radius:6px;padding:7px 18px">'
+                    . '<a href="' . $e($line['url']) . '" target="_blank" style="text-decoration:none;' . $font(14, '#1769e0', true) . '">'
+                    . '<span style="color:#1769e0;text-decoration:none">เปิดใบเซอร์เพื่อปริ้น (2 หน้า)</span></a></td></tr></table>')
+                . '</td></tr>';
         }
         $certificateHtml .= '</table></td></tr>';
     }
@@ -368,7 +375,7 @@ function build_stock_request_email(array $user, array $product, array $request, 
     if ($certificates !== null) {
         $text .= "\nใบเซอร์ stud และ nut\n" . ($certificateIntro !== '' ? $certificateIntro . "\n" : '');
         foreach ($certificateLines as $line) {
-            $text .= '- ' . implode("\n  ", array_merge([$line['title']], $line['facts'], $line['notes'], [$line['file']])) . "\n";
+            $text .= '- ' . implode("\n  ", array_merge([$line['title']], $line['facts'], $line['notes'], [$line['file']], $line['url'] !== '' ? ['ปริ้น: ' . $line['url']] : [])) . "\n";
         }
     }
     if ($approveUrl !== '') {
