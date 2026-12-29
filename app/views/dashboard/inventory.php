@@ -53,6 +53,10 @@
                             <button class="btn btn-outline inventory-filter-trigger" id="openInventoryFilterBtn" type="button" aria-haspopup="dialog" aria-controls="inventoryFilterDialog">
                                 <?= $icon('filter', 'size-4') ?> ตัวกรอง<?php if ($inventoryActiveFilterCount > 0): ?> <span class="badge badge-sm badge-primary"><?= $inventoryActiveFilterCount ?></span><?php endif; ?>
                             </button>
+                            <p id="inventorySearchNote" class="flex w-full flex-wrap items-center gap-2 text-sm" role="status" hidden>
+                                <span id="inventorySearchCount"></span>
+                                <button class="btn btn-outline btn-sm" type="submit">ค้นหาทุกหน้า</button>
+                            </p>
                         </form>
 
                         <?php if ($manager): ?>
@@ -80,7 +84,7 @@
                                     $unitLabel = $entry['unit_label'];
                                     $stateClass = $product === null ? 'border-base-300' : ($qty <= 0 ? 'border-l-error' : ($minQty > 0 && $qty <= $minQty ? 'border-l-warning' : 'border-l-success'));
                                     ?>
-                                    <div role="listitem" class="stock-product-row group rounded-box border border-base-300 border-l-4 <?= $stateClass ?> bg-base-100 transition hover:shadow-md <?= $product ? 'cursor-pointer' : '' ?> [&.is-linked-product]:ring-2 [&.is-linked-product]:ring-primary" <?= $product ? 'data-product-id="' . (int) $product['id'] . '"' : '' ?> data-diameter-mm="<?= h($entry['diameter_mm'] === null ? '' : (string) $entry['diameter_mm']) ?>" data-length-mm="<?= h($entry['length_mm'] === null ? '' : (string) $entry['length_mm']) ?>" data-short-description="<?= h($entry['short_description']) ?>" data-search="<?= h($entry['search_text']) ?>">
+                                    <div role="listitem" class="stock-product-row group rounded-box border border-base-300 border-l-4 <?= $stateClass ?> bg-base-100 transition hover:shadow-md <?= $product ? 'cursor-pointer' : '' ?> [&.is-linked-product]:ring-2 [&.is-linked-product]:ring-primary" <?= $product ? 'data-product-id="' . (int) $product['id'] . '"' : '' ?> data-diameter-mm="<?= h($entry['diameter_mm'] === null ? '' : (string) $entry['diameter_mm']) ?>" data-length-mm="<?= h($entry['length_mm'] === null ? '' : (string) $entry['length_mm']) ?>" data-short-description="<?= h($entry['short_description']) ?>" data-no="<?= h($entry['excel_no']) ?>" data-search="<?= h($entry['search_text']) ?>">
                                         <div class="flex gap-3 p-4">
                                             <?php if ($canPrintQr): ?>
                                                 <div class="shrink-0 pt-1">

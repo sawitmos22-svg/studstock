@@ -412,6 +412,19 @@ function awardedNoBySku(): array
     return $map;
 }
 
+/** "No. 10", "no10" or "No. 10 · <sku>" typed in a search box: the list number asked for, otherwise ''. */
+function search_no(string $query): string
+{
+    return preg_match('/^no\.?\s*(\d+)(?:\s*·.*)?$/iu', trim($query), $match) ? $match[1] : '';
+}
+
+/** True when the query is the item's list number itself: "No. 10" or just "10". */
+function search_is_no(string $query, string $no): bool
+{
+    $asked = search_no($query) ?: trim($query);
+    return $no !== '' && $asked === trim($no);
+}
+
 /** data-no attribute for a .sku-no element, so it reads "No. 12 · <sku>". */
 function sku_no_attr(string $sku): string
 {

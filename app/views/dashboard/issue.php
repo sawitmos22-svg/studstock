@@ -28,7 +28,7 @@
                         <div class="search-box">
                             <label class="input input-lg w-full">
                                 <?= $icon('search', 'size-5 opacity-50') ?>
-                                <input class="grow" id="search" type="search" enterkeyhint="search" autocomplete="off" placeholder="SKU, JDE, ขนาด เช่น 3/4 in" aria-label="ค้นหา SKU / ขนาด / เกรด">
+                                <input class="grow" id="search" type="search" enterkeyhint="search" autocomplete="off" placeholder="No., SKU, JDE, ขนาด" aria-label="ค้นหา No. / SKU / JDE / ขนาด / เกรด">
                             </label>
                             <div class="product-results" id="productResults"></div>
                         </div>

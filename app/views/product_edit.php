@@ -178,7 +178,7 @@
         <div class="product-editor-toolbar grid gap-2">
             <form class="product-editor-search flex flex-wrap items-center gap-2" method="get" action="index.php">
                 <input type="hidden" name="page" value="product_edit">
-                <input class="input min-w-0 flex-1 basis-64" type="search" name="product_search" value="<?= h($productSearch) ?>" placeholder="ค้นหา SKU, JDE, Size, Material, Thread, Coating หรือตำแหน่งคลัง" aria-label="ค้นหาสินค้าเพื่อแก้ไข">
+                <input class="input min-w-0 flex-1 basis-64" type="search" name="product_search" value="<?= h($productSearch) ?>" placeholder="ค้นหา No., SKU, JDE, Size, Material, Thread, Coating หรือตำแหน่งคลัง" aria-label="ค้นหาสินค้าเพื่อแก้ไข">
                 <button class="btn btn-primary" type="submit"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i> ค้นหา</button>
                 <?php if ($productEditorQueryParams !== []): ?>
                     <a class="btn btn-ghost" href="index.php?page=product_edit">ล้าง</a>

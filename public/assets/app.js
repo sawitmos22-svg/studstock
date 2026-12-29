@@ -115,6 +115,20 @@
         var form = event.target;
         if (event.defaultPrevented || form.getAttribute('method') === 'dialog') return;
         if (form.querySelector('[name="export"]')) { downloadUntil = Date.now() + 3000; return; }
+        // Same search again: the address only differs by #..., so the browser would load nothing
+        // and leave the spinner on. Load the results again instead.
+        if (form.method === 'get') {
+            var target = new URL(form.action, window.location.href);
+            target.search = new URLSearchParams(new FormData(form)).toString();
+            if (target.hash && target.pathname === window.location.pathname
+                && target.search === new URL('?' + new URLSearchParams(window.location.search), target).search) {
+                event.preventDefault();
+                if (window.location.hash !== target.hash) history.replaceState(null, '', target.hash);
+                showPageLoader();
+                window.location.reload();
+                return;
+            }
+        }
         showPageLoader();
     });
     // Also covers location.reload() after saving.

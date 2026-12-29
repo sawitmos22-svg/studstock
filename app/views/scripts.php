@@ -185,15 +185,29 @@ foreach ($completeCatalog as $entry) {
             }[c]));
         }
 
-        function syncInventoryRows(query = '', product = null) {
-            const rows = document.querySelectorAll('.stock-product-row');
-            const needle = String(query || '').toLocaleLowerCase().trim();
+        // The list holds one page of the server's results, so typing narrows that page only
+        // and the note below the box offers the search through every item.
+        const inventoryQuery = ($('inventorySearch')?.defaultValue || '').trim();
+        function filterInventoryPage(query) {
+            const needle = query.toLocaleLowerCase().trim();
+            const typing = needle !== '' && needle !== inventoryQuery.toLocaleLowerCase();
+            const rows = [...document.querySelectorAll('.stock-product-row')];
             rows.forEach((row) => {
-                const rowText = (row.dataset.search || row.textContent).toLocaleLowerCase();
-                const matchedProduct = product && Number(row.dataset.productId) === product.id;
-                row.hidden = Boolean(needle) && !rowText.includes(needle);
-                row.classList.toggle('is-linked-product', Boolean(matchedProduct));
+                row.hidden = typing && !matchesSearch(row.dataset.search || row.textContent, row.dataset.no, needle);
             });
+            const note = $('inventorySearchNote');
+            if (!note) return;
+            note.hidden = !typing;
+            $('inventorySearchCount').textContent = 'ในหน้านี้พบ ' + rows.filter((row) => !row.hidden).length + ' รายการ';
+        }
+
+        // Same rules as search_no() / search_is_no() in awarded.php.
+        const searchNo = (query) => (/^no\.?\s*(\d+)(?:\s*·.*)?$/i.exec(query.trim()) || [])[1] || '';
+        const isSearchedNo = (no, query) => Boolean(no) && String(no).trim() === (searchNo(query) || query.trim());
+        function matchesSearch(text, no, query) {
+            return searchNo(query)
+                ? isSearchedNo(no, query)
+                : text.toLocaleLowerCase().includes(query.toLocaleLowerCase().trim());
         }
 
         let stockPollBusy = false;
@@ -330,9 +344,11 @@ foreach ($completeCatalog as $entry) {
             const box = $('productResults');
             if (!box) return;
 
-            const search = q.toLowerCase().trim();
             const matches = products
-                .filter((p) => (p.sku + ' ' + p.jde + ' ' + p.size_mm + ' ' + p.grade + ' ' + p.length_mm + ' ' + p.standard_name + ' ' + p.short_description + ' ' + p.coating + ' ' + p.description).toLowerCase().includes(search))
+                .filter((p) => matchesSearch([
+                    p.sku, p.jde, p.size_mm, p.grade, p.length_mm, p.standard_name, p.short_description, p.coating, p.description
+                ].join(' '), p.catalog?.excel_no, q) || isSearchedNo(p.catalog?.excel_no, q))
+                .sort((a, b) => isSearchedNo(b.catalog?.excel_no, q) - isSearchedNo(a.catalog?.excel_no, q))
                 .slice(0, 12);
 
             box.innerHTML = matches.map((p) => {
@@ -422,22 +438,25 @@ foreach ($completeCatalog as $entry) {
             window.showCertificates?.(selected.id);
             $('txnMsg').textContent = '';
             if ($('search')) $('search').value = selected.sku;
-            if ($('inventorySearch')) $('inventorySearch').value = selected.sku;
             renderResults(selected.sku);
-            syncInventoryRows(selected.sku, selected);
+            document.querySelectorAll('.stock-product-row').forEach((row) => {
+                row.classList.toggle('is-linked-product', Number(row.dataset.productId) === selected.id);
+            });
         }
 
-        $('search')?.addEventListener('input', (e) => {
-            if ($('inventorySearch')) $('inventorySearch').value = e.target.value;
-            renderResults(e.target.value);
-            syncInventoryRows(e.target.value);
-        });
+        $('search')?.addEventListener('input', (e) => renderResults(e.target.value));
+        // After an item is chosen the box shows its SKU: start the next search from an empty box.
+        const startNextSearch = () => {
+            if (!selected || $('search').value !== selected.sku) return;
+            $('search').value = '';
+            renderResults();
+        };
+        $('search')?.addEventListener('focus', startNextSearch);
+        $('search')?.addEventListener('click', startNextSearch);
         $('openInventoryFilterBtn')?.addEventListener('click', () => $('inventoryFilterDialog').showModal());
         $('closeInventoryFilterDialog')?.addEventListener('click', () => $('inventoryFilterDialog').close());
         $('inventorySearch')?.addEventListener('input', (e) => {
-            if ($('search')) $('search').value = e.target.value;
-            renderResults(e.target.value);
-            syncInventoryRows(e.target.value);
+            filterInventoryPage(e.target.value);
         });
         document.querySelectorAll('.stock-product-row').forEach((row) => {
             row.addEventListener('click', (event) => {
@@ -453,7 +472,6 @@ foreach ($completeCatalog as $entry) {
             });
         });
         renderResults();
-        syncInventoryRows($('inventorySearch')?.value || '');
 
         const transactionSummary = $('transactionSummary');
         const transactionRows = $('transactionRows');
@@ -870,7 +888,6 @@ foreach ($completeCatalog as $entry) {
                         } else {
                             $('search').value = value;
                             renderResults(value);
-                            syncInventoryRows(value);
                             $('scanMsg').textContent = 'สแกนแล้ว กรุณาเลือกสินค้าที่ตรงกัน';
                         }
                         return;

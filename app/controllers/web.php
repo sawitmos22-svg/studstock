@@ -590,11 +590,21 @@ if ($page === 'product_edit') {
                 'standard_name', 'coating', 'description', 'short_description',
                 'location_code', 'shelf_location',
             ];
-            $productEditorConditions[] = '(' . implode(' OR ', array_map(
-                static fn(string $column): string => "`$column` LIKE ?",
-                $searchColumns
-            )) . ')';
-            $productEditorParams = array_fill(0, count($searchColumns), $searchPattern);
+            $searchParts = [];
+            if (search_no($productSearch) === '') {
+                $searchParts = array_map(static fn(string $column): string => "`$column` LIKE ?", $searchColumns);
+                $productEditorParams = array_fill(0, count($searchColumns), $searchPattern);
+            }
+            // "No." is in the catalog file, not in the products table.
+            $skusWithNo = array_map('strval', array_keys(array_filter(
+                awardedNoBySku(),
+                static fn(string $no): bool => search_is_no($productSearch, $no)
+            )));
+            if ($skusWithNo !== []) {
+                $searchParts[] = 'LOWER(sku) IN (' . implode(', ', array_fill(0, count($skusWithNo), '?')) . ')';
+                array_push($productEditorParams, ...$skusWithNo);
+            }
+            $productEditorConditions[] = $searchParts !== [] ? '(' . implode(' OR ', $searchParts) . ')' : '0 = 1';
         }
         foreach ($productEditorFilterColumns as $filterKey => $filter) {
             if ($productEditorFilters[$filterKey] === '') {
@@ -627,9 +637,11 @@ if ($page === 'product_edit') {
             $no = $productNoBySku[strtolower((string) $row['sku'])] ?? '';
             return is_numeric($no) ? (float) $no : INF;
         };
+        $isSearchedNo = static fn(array $row): bool => $productSearch !== ''
+            && search_is_no($productSearch, $productNoBySku[strtolower((string) $row['sku'])] ?? '');
         usort($productRows, static fn(array $a, array $b): int =>
-            [(int) $b['active'], $productNoKey($a), (string) $a['sku']]
-            <=> [(int) $a['active'], $productNoKey($b), (string) $b['sku']]);
+            [$isSearchedNo($b), (int) $b['active'], $productNoKey($a), (string) $a['sku']]
+            <=> [$isSearchedNo($a), (int) $a['active'], $productNoKey($b), (string) $b['sku']]);
         $productRows = array_slice($productRows, $productOffset, $productPageSize);
         $productEditorQueryParams = [];
         if ($productSearch !== '') {
@@ -975,8 +987,13 @@ $inventoryActiveFilterCount = count(array_filter(
 $filteredAwardedItems = array_values(array_filter(
     $completeCatalog,
     static function (array $entry) use ($productSearch, $inventoryFilters, $inventoryFilterFields, $formatDiameterFilter): bool {
-        if ($productSearch !== '' && stripos((string) $entry['search_text'], $productSearch) === false) {
-            return false;
+        if ($productSearch !== '') {
+            $found = search_no($productSearch) !== ''
+                ? search_is_no($productSearch, (string) $entry['excel_no'])
+                : stripos((string) $entry['search_text'], $productSearch) !== false;
+            if (!$found) {
+                return false;
+            }
         }
 
         foreach ($inventoryFilterFields as $filterKey => $entryField) {
@@ -996,6 +1013,11 @@ $filteredAwardedItems = array_values(array_filter(
         return true;
     }
 ));
+if ($productSearch !== '') {
+    // The item with that list number comes first (sorting is stable, the rest keeps its order).
+    usort($filteredAwardedItems, static fn(array $a, array $b): int =>
+        search_is_no($productSearch, (string) $b['excel_no']) <=> search_is_no($productSearch, (string) $a['excel_no']));
+}
 $inventoryQueryParams = $productSearch !== '' ? ['product_search' => $productSearch] : [];
 foreach ($inventoryFilterQueryNames as $filterKey => $queryName) {
     if ($inventoryFilters[$filterKey] !== '') {
