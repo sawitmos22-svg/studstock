@@ -111,6 +111,7 @@
                                                     <?php endif; ?>
                                                 </div>
                                                 <div class="flex flex-wrap gap-x-4 gap-y-0.5 text-xs text-base-content/60">
+                                                    <span>Part Number <b class="text-base-content"><?= h($partNumber !== '' && $partNumber !== $entry['jde'] ? $partNumber : '-') ?></b></span>
                                                     <span>JDE <b class="text-base-content"><?= h($entry['jde'] ?: '-') ?></b></span>
                                                     <span>No. <b class="text-base-content"><?= h($entry['excel_no'] !== '' ? $entry['excel_no'] : '-') ?></b></span>
                                                     <span>ตำแหน่ง <b class="text-base-content"><?= h($entry['shelf_location'] ?: '-') ?></b></span>
